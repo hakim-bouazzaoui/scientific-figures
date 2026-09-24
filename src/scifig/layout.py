@@ -104,8 +104,14 @@ def audit_alignment_manifest(
     payload: dict[str, Any],
     *,
     tolerance_pt: float = 1.5,
+    strict: bool = False,
 ) -> list[dict[str, Any]]:
-    """Audit declared comparable-panel edges in physical points."""
+    """Audit declared comparable-panel edges in physical points.
+
+    The 1.5 pt threshold is an internal visual-QC target, not a journal rule.
+    Exceeding it is advisory by default and becomes an error only in strict mode.
+    Missing declared geometry remains an error because the audit cannot run.
+    """
 
     boxes = payload.get("plot_boxes_pt") or payload.get("boxes_pt")
     if not isinstance(boxes, dict):
@@ -143,13 +149,13 @@ def audit_alignment_manifest(
             if drift > tolerance_pt:
                 findings.append(
                     {
-                        "severity": "error",
+                        "severity": "error" if strict else "warning",
                         "group": group_id,
                         "edge": edge,
                         "drift_pt": round(drift, 4),
                         "tolerance_pt": tolerance_pt,
                         "message": (
-                            f"edge drift {drift:.2f} pt exceeds "
+                            f"edge drift {drift:.2f} pt exceeds internal target "
                             f"{tolerance_pt:.2f} pt"
                         ),
                     }
