@@ -1,8 +1,10 @@
 name: CI
 
-# Development policy: do not run on every commit or PR synchronization.
-# Trigger manually when the branch is ready for an integration check.
+# Development policy: avoid noisy branch/PR runs.
+# Run automatically only when changes land on main, and allow manual dispatch.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
