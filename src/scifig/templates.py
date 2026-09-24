@@ -39,7 +39,7 @@ def _placeholder_inputs(template: dict[str, Any], data: str | None) -> dict[str,
     tid = template["id"]
     if template["renderer_id"] == "matplotlib":
         return {"data": data or "REPLACE_WITH_DATA.tsv"}
-    if tid in {"heatmap", "oncoprint"}:
+    if tid in {"heatmap", "multiomics-heatmap", "oncoprint"}:
         return {"matrix": data or "REPLACE_WITH_MATRIX.tsv"}
     if tid == "genomic-tracks":
         return {"tracks": [{"section": "genes", "file": data or "REPLACE_WITH_TRACK_FILE", "title": "Genes"}]}

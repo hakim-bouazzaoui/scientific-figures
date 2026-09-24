@@ -40,7 +40,7 @@ def _binary(value: str) -> int:
 def _save(fig, output: str | Path, dpi: int) -> list[str]:
     # Keep labels and legends inside the declared physical canvas without
     # changing its dimensions (unlike bbox_inches="tight").
-    fig.tight_layout(pad=0.8)
+    fig.tight_layout(pad=1.2)
     return [str(path) for path in finalize_figure(fig, output, dpi=dpi, close=True)]
 
 
@@ -130,6 +130,73 @@ def _confusion(rows: list[dict[str, str]], output: str | Path, dpi: int):
     ax.set_yticks(range(len(labels)), labels=labels)
     ax.set(xlabel="Predicted", ylabel="Observed")
     fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    return fig
+
+
+def _distribution_box(rows: list[dict[str, str]], output: str | Path, dpi: int):
+    _require(rows, ["group", "value"])
+    groups = list(dict.fromkeys(row["group"] for row in rows))
+    values = [[float(row["value"]) for row in rows if row["group"] == group] for group in groups]
+    fig, ax = plt.subplots(figsize=(max(5.2, 0.8 * len(groups) + 2.6), 4.8))
+    box = ax.boxplot(values, patch_artist=True, showfliers=False)
+    ax.set_xticks(range(1, len(groups) + 1), labels=groups)
+    for patch in box["boxes"]:
+        patch.set(facecolor="white", edgecolor=PALETTE["blue_main"], linewidth=1.5)
+    for key in ("whiskers", "caps", "medians"):
+        for artist in box[key]:
+            artist.set(color=PALETTE["blue_main"], linewidth=1.4)
+    for index, group_values in enumerate(values, start=1):
+        if not group_values:
+            continue
+        offsets = np.linspace(-0.08, 0.08, len(group_values)) if len(group_values) > 1 else np.array([0.0])
+        ax.scatter(index + offsets, group_values, s=24, alpha=0.6, color=PALETTE["blue_secondary"], zorder=3)
+    ax.set_ylabel("Value")
+    return fig
+
+
+def _distribution_violin(rows: list[dict[str, str]], output: str | Path, dpi: int):
+    _require(rows, ["group", "value"])
+    groups = list(dict.fromkeys(row["group"] for row in rows))
+    values = [[float(row["value"]) for row in rows if row["group"] == group] for group in groups]
+    if any(len(group_values) < 2 for group_values in values):
+        raise ValueError("violin distribution requires at least two observations per group")
+    fig, ax = plt.subplots(figsize=(max(5.2, 0.8 * len(groups) + 2.6), 4.8))
+    violin = ax.violinplot(values, showmeans=False, showmedians=True, showextrema=True)
+    for body in violin["bodies"]:
+        body.set_facecolor(PALETTE["blue_secondary"])
+        body.set_edgecolor(PALETTE["blue_main"])
+        body.set_alpha(0.45)
+    for key in ("cmedians", "cbars", "cmins", "cmaxes"):
+        if key in violin:
+            violin[key].set_color(PALETTE["blue_main"])
+            violin[key].set_linewidth(1.2)
+    ax.set_xticks(range(1, len(groups) + 1), labels=groups)
+    ax.set_ylabel("Value")
+    return fig
+
+
+def _distribution_histogram(
+    rows: list[dict[str, str]],
+    output: str | Path,
+    dpi: int,
+    bins: int = 20,
+):
+    _require(rows, ["value"])
+    groups = list(dict.fromkeys((row.get("group") or "All") for row in rows))
+    fig, ax = plt.subplots(figsize=(5.8, 4.8))
+    colors = [
+        PALETTE["blue_main"],
+        PALETTE["red_strong"],
+        PALETTE["green_3"],
+        PALETTE["teal"],
+        PALETTE["violet"],
+    ]
+    for index, group in enumerate(groups):
+        values = [float(row["value"]) for row in rows if (row.get("group") or "All") == group]
+        ax.hist(values, bins=bins, histtype="step", linewidth=1.8, color=colors[index % len(colors)], label=str(group))
+    ax.set(xlabel="Value", ylabel="Count")
+    if len(groups) > 1:
+        ax.legend(frameon=False)
     return fig
 
 
@@ -276,6 +343,9 @@ _RENDERERS = {
     "pr": _pr,
     "calibration": _calibration,
     "confusion-matrix": _confusion,
+    "distribution-box": _distribution_box,
+    "distribution-violin": _distribution_violin,
+    "distribution-histogram": _distribution_histogram,
     "paired-change": _paired,
     "patient-timeline": _timeline,
     "kaplan-meier": _km,

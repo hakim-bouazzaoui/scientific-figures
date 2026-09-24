@@ -43,11 +43,13 @@ Coverage is deliberately explicit rather than pretending every upstream function
 The catalog is operational and exposes status per template: `ready`, `adapter-ready`, or `scaffold-only`.
 
 - [x] ROC / PR / calibration / confusion matrix
+- [x] general distribution template family (box, violin, grouped/ungrouped histogram)
 - [x] paired longitudinal change
 - [x] longitudinal patient/treatment timeline
 - [x] Kaplan–Meier (descriptive KM; no fabricated CI/log-rank p-value)
 - [x] simple forest plot + advanced forestplot-R template
 - [x] complex heatmap / oncoprint through ComplexHeatmap
+- [x] annotated multi-omics ComplexHeatmap preset with sample/feature annotations and explicit split fields
 - [x] genomic tracks through pyGenomeTracks
 - [x] chromosome / CNV genome profile
 - [x] variant/protein-position lollipop
@@ -56,8 +58,6 @@ The catalog is operational and exposes status per template: `ready`, `adapter-re
 - [x] UpSet template
 - [x] MAF oncoplot and MAF lollipop templates
 - [x] `scifig template list/show/init` scaffolding workflow
-- [ ] general distribution template family
-- [ ] richer multi-omics annotation presets layered on the ComplexHeatmap heatmap template
 - [ ] executable cohort-flow vector adapter (scaffold exists)
 - [ ] executable ML / multimodal architecture vector adapter (scaffold exists)
 - [ ] executable mechanism/workflow vector adapter (scaffold exists)

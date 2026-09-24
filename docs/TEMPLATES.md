@@ -32,6 +32,12 @@ Initialization writes a `contract.yaml`, `render.yaml`, `template.json`, and a s
 
 The core computes only the quantities required to draw these descriptive figures. It does not add statistical comparisons between models unless such an analysis is explicitly supplied/implemented. PR area is labeled as trapezoidal rather than implying a different average-precision convention.
 
+### General distributions
+
+`distribution-box` and `distribution-violin` expect `group`, `value`. The box template overlays deterministic raw points rather than adding random jitter. The violin template requires at least two observations per group because a density shape cannot be estimated from a singleton. `distribution-histogram` expects `value` with optional `group`; `options.bins` controls the number of bins.
+
+These templates visualize the supplied observations only. They do not run significance tests, remove outliers, transform values, or select groups implicitly.
+
 ### Clinical / longitudinal
 
 `paired-change` expects `subject`, `state`, `value`. `patient-timeline` expects `row`, `start`, `end`, `label`; it uses the supplied numeric temporal coordinates and never invents distances between events. `kaplan-meier` expects `duration`, `event`, with optional `group`. It draws the empirical KM estimate but does not fabricate confidence intervals or a log-rank p-value. `forest-simple` expects `label`, `estimate`, `lower`, `upper`.
@@ -42,7 +48,7 @@ The core computes only the quantities required to draw these descriptive figures
 
 ## Specialized adapter-backed templates
 
-`oncoprint` and `heatmap` route to ComplexHeatmap. The heatmap adapter can be used for multi-omic matrices as long as the matrix/annotations are defined explicitly; richer multi-omics annotation presets can be added without changing the adapter contract.
+`oncoprint`, `heatmap`, and `multiomics-heatmap` route to ComplexHeatmap. `multiomics-heatmap` requires `inputs.matrix` and optionally accepts `inputs.top_annotation` (sample annotations) and `inputs.row_annotation` (feature annotations). Annotation tables use the first column as row names; every matrix sample/feature referenced by the corresponding annotation must be present. `options.column_split_field` can split columns by a top-annotation field and `options.row_split_field` can split rows by a row-annotation field. The adapter aligns annotation rows deterministically to the matrix before drawing and stops rather than silently dropping unmatched matrix identifiers.
 
 `genomic-tracks` routes to pyGenomeTracks and requires an explicit genomic region plus a track list. `circos-sv` routes to pyCirclize and uses explicit sector/link tables. `upset` routes to ComplexUpset. `forest-advanced` routes to R forestplot. `maf-oncoplot` and `maf-lollipop` route to maftools, and the adapter plan records analytical function/arguments.
 

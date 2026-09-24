@@ -34,6 +34,12 @@ def _heatmap_script(spec: dict[str, Any]) -> str:
     show_column_names = bool(options.get("show_column_names", True))
     row_split = options.get("row_split")
     col_split = options.get("column_split")
+    top_annotation = inputs.get("top_annotation")
+    row_annotation = inputs.get("row_annotation")
+    column_split_field = options.get("column_split_field")
+    row_split_field = options.get("row_split_field")
+
+    prelude: list[str] = []
     args = [
         "mat",
         f"name={json.dumps(name)}",
@@ -42,11 +48,64 @@ def _heatmap_script(spec: dict[str, Any]) -> str:
         f"show_row_names={'TRUE' if show_row_names else 'FALSE'}",
         f"show_column_names={'TRUE' if show_column_names else 'FALSE'}",
     ]
-    if row_split is not None:
-        args.append(f"row_split={int(row_split)}")
-    if col_split is not None:
+
+    if top_annotation:
+        prelude.extend(
+            [
+                f"top_file <- {json.dumps(str(top_annotation))}",
+                'top_df <- read.delim(top_file, row.names=1, check.names=FALSE, stringsAsFactors=FALSE)',
+                'missing_top <- setdiff(colnames(mat), rownames(top_df))',
+                'if (length(missing_top) > 0) stop(paste("Missing sample annotation rows:", paste(missing_top, collapse=", ")))',
+                'top_df <- top_df[colnames(mat), , drop=FALSE]',
+                'top_ha <- ComplexHeatmap::HeatmapAnnotation(df=top_df)',
+            ]
+        )
+        args.append("top_annotation=top_ha")
+    if row_annotation:
+        prelude.extend(
+            [
+                f"row_file <- {json.dumps(str(row_annotation))}",
+                'row_df <- read.delim(row_file, row.names=1, check.names=FALSE, stringsAsFactors=FALSE)',
+                'missing_row <- setdiff(rownames(mat), rownames(row_df))',
+                'if (length(missing_row) > 0) stop(paste("Missing feature annotation rows:", paste(missing_row, collapse=", ")))',
+                'row_df <- row_df[rownames(mat), , drop=FALSE]',
+                'row_ha <- ComplexHeatmap::rowAnnotation(df=row_df)',
+            ]
+        )
+        args.append("left_annotation=row_ha")
+
+    if column_split_field is not None:
+        if not top_annotation:
+            raise ValueError("options.column_split_field requires inputs.top_annotation")
+        prelude.append(
+            f"if (!{json.dumps(str(column_split_field))} %in% colnames(top_df)) stop('column_split_field not found in top annotation')"
+        )
+        args.append(f"column_split=top_df[[{json.dumps(str(column_split_field))}]]")
+    elif col_split is not None:
         args.append(f"column_split={int(col_split)}")
-    return f'''{r_require("ComplexHeatmap")}\ninput_file <- {json.dumps(str(matrix))}\nout_file <- {json.dumps(str(output))}\ndir.create(dirname(out_file), recursive=TRUE, showWarnings=FALSE)\ndf <- read.delim(input_file, row.names=1, check.names=FALSE, stringsAsFactors=FALSE)\nmat <- data.matrix(df)\nht <- ComplexHeatmap::Heatmap({", ".join(args)})\n{r_device_open(output, width_in=width, height_in=height, dpi=dpi)}\nComplexHeatmap::draw(ht, heatmap_legend_side="right", annotation_legend_side="right")\ndev.off()\n'''
+
+    if row_split_field is not None:
+        if not row_annotation:
+            raise ValueError("options.row_split_field requires inputs.row_annotation")
+        prelude.append(
+            f"if (!{json.dumps(str(row_split_field))} %in% colnames(row_df)) stop('row_split_field not found in row annotation')"
+        )
+        args.append(f"row_split=row_df[[{json.dumps(str(row_split_field))}]]")
+    elif row_split is not None:
+        args.append(f"row_split={int(row_split)}")
+
+    return f'''{r_require("ComplexHeatmap")}
+input_file <- {json.dumps(str(matrix))}
+out_file <- {json.dumps(str(output))}
+dir.create(dirname(out_file), recursive=TRUE, showWarnings=FALSE)
+df <- read.delim(input_file, row.names=1, check.names=FALSE, stringsAsFactors=FALSE)
+mat <- data.matrix(df)
+{chr(10).join(prelude)}
+ht <- ComplexHeatmap::Heatmap({", ".join(args)})
+{r_device_open(output, width_in=width, height_in=height, dpi=dpi)}
+ComplexHeatmap::draw(ht, heatmap_legend_side="right", annotation_legend_side="right")
+dev.off()
+'''
 
 
 def _oncoprint_script(spec: dict[str, Any]) -> str:
@@ -80,7 +139,7 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
     out_root = Path(out_dir)
     out_root.mkdir(parents=True, exist_ok=True)
     script = out_root / "render_complexheatmap.R"
-    if figure_type in {"complex-heatmap", "annotated-heatmap", "heatmap"}:
+    if figure_type in {"complex-heatmap", "annotated-heatmap", "heatmap", "multiomics-heatmap"}:
         code = _heatmap_script(spec)
     elif figure_type == "oncoprint":
         code = _oncoprint_script(spec)
