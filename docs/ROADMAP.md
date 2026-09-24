@@ -40,7 +40,7 @@ Coverage is deliberately explicit rather than pretending every upstream function
 
 ## V1.2 — reusable figure catalog
 
-The catalog is operational and exposes status per template: `ready`, `adapter-ready`, or `scaffold-only`.
+The catalog is operational and exposes status per template: `ready`, `adapter-ready`, or `scaffold-only` when a future template still lacks a renderer.
 
 - [x] ROC / PR / calibration / confusion matrix
 - [x] general distribution template family (box, violin, grouped/ungrouped histogram)
@@ -58,9 +58,9 @@ The catalog is operational and exposes status per template: `ready`, `adapter-re
 - [x] UpSet template
 - [x] MAF oncoplot and MAF lollipop templates
 - [x] `scifig template list/show/init` scaffolding workflow
-- [ ] executable cohort-flow vector adapter (scaffold exists)
-- [ ] executable ML / multimodal architecture vector adapter (scaffold exists)
-- [ ] executable mechanism/workflow vector adapter (scaffold exists)
+- [x] editable cohort-flow vector adapter with native `.drawio` source + SVG preview
+- [x] editable ML / multimodal architecture vector adapter
+- [x] editable mechanism/workflow vector adapter with DATA/MODEL/ILLUSTRATION semantics
 
 See `docs/TEMPLATES.md` for required columns, scientific limitations, and execution status.
 

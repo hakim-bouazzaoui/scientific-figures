@@ -17,7 +17,7 @@ Do not copy upstream code merely because a repository is public. Record the lice
 | figures4papers | CC BY-NC 4.0 | clean reimplementation of visual conventions; attribution; no vendored code/docs |
 | scientific-figure-skills | MIT | concepts adapted; no need to duplicate entire suite |
 | nature-skills | Apache-2.0 | concepts/selected algorithms may be independently implemented; preserve attribution if code is reused |
-| Scientific-Figure-Design | MIT | concepts adapted; external Draw.io workflow planned |
+| Scientific-Figure-Design | MIT | concepts adapted; no upstream code vendored; internal Draw.io-compatible editable-source generator |
 | Rougier book prose | CC BY-NC-SA 4.0 | reference/citation only; independently written docs |
 | Rougier example code | permissive BSD-like | reuse possible with notices, but prefer small independent helpers |
 | Bioicons website | MIT | site code not needed |
@@ -29,6 +29,8 @@ Do not copy upstream code merely because a repository is public. Record the lice
 | ComplexUpset | MIT | external R dependency |
 | forestplot | GPL-2.0 | external R dependency; no vendoring |
 | viz-bio-cell-mol | private project | delegated specialized backend |
+
+The `drawio-vector` adapter writes the open XML `.drawio` source itself and does not vendor third-party Draw.io/diagrams.net code. If a local diagrams.net/Draw.io executable is used to export PDF/SVG/PNG, that executable remains an external user/environment dependency and is never installed silently by this project.
 
 ## Bioicons asset manifest
 
@@ -63,4 +65,4 @@ For command-line renderers, final provenance should record:
 - environment or container identifier if applicable;
 - produced files/hashes.
 
-This applies particularly to pyGenomeTracks and future CLI integrations.
+This applies particularly to pyGenomeTracks, optional diagrams.net/Draw.io exports, and future CLI integrations.

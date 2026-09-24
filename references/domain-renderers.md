@@ -80,9 +80,11 @@ Use the core Matplotlib forest helper for simple effect-size panels inside a Mat
 
 ## Editable vector schematics
 
-Use a Draw.io-compatible source when topology, labels, arrows, and icons must remain manually editable for publication. The vector source should be authoritative; SVG/PDF are exports.
+Use `drawio-vector` when topology, labels, arrows, and scientific node semantics must remain manually editable for publication. The adapter generates an uncompressed `.drawio` source as the authoritative artifact plus an SVG preview for review.
 
-Arrows must have explicit semantics: causal, temporal, data flow, association, activation/inhibition, or purely illustrative.
+The input is explicit `nodes + edges`. Complete `x/y` coordinates are preserved when supplied; otherwise a deterministic layered layout is generated. Every edge is validated against an existing node before the source is written. Optional PDF/SVG/PNG export can use a locally installed diagrams.net/Draw.io CLI only after explicit execution; the dependency is never installed silently.
+
+Arrows must have explicit semantics: causal, temporal, data flow, association, activation/inhibition, or purely illustrative. DATA / MODEL / ILLUSTRATION can be used as a starting semantic distinction; ILLUSTRATION is redundantly encoded with a dashed boundary so meaning is not carried by color alone. These defaults may evolve and are not a frozen ontology.
 
 ## Bioicons
 

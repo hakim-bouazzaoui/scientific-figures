@@ -4,7 +4,7 @@ The template catalog is deliberately split into three states:
 
 - `ready` — executable with the core Matplotlib layer;
 - `adapter-ready` — executable through a generated specialized-backend plan when the external dependency is available;
-- `scaffold-only` — creates a Figure Contract/render scaffold but still requires an editable vector workflow or domain-specific implementation.
+- `scaffold-only` — creates a Figure Contract/render scaffold but still requires a domain-specific implementation.
 
 This status is part of the template metadata and should not be hidden by an agent.
 
@@ -60,9 +60,13 @@ scifig render .scifig/figures/fig3/render.yaml
 
 first to generate an editable/reproducible plan. Add `--execute` only when you intentionally want the external renderer run. Dependencies are never installed automatically.
 
-## Scaffold-only templates
+## Editable vector templates
 
-`cohort-flow`, `ml-architecture`, and `mechanism-workflow` currently create explicit scientific scaffolds but are not advertised as automatic Draw.io renders yet. This is intentional: an editable vector backend needs to preserve node/edge semantics, evidence status, and provenance rather than generating an opaque decorative diagram.
+`cohort-flow`, `ml-architecture`, and `mechanism-workflow` route to the built-in `drawio-vector` adapter. They expect two tabular inputs: `nodes` with at least `id`, `label`, and `edges` with at least `source`, `target`. Optional node columns include `kind`, `status`, `shape`, `x`, `y`, `width`, and `height`.
+
+Planning itself generates an **uncompressed `.drawio` source** as the editable source of truth plus an SVG review preview. A complete set of explicit `x`/`y` coordinates is preserved; otherwise the adapter uses a deterministic layered layout and validates that every edge references an existing node.
+
+For final PDF/SVG/PNG exports, an installed diagrams.net/Draw.io CLI may be invoked only with explicit `--execute`; it is never installed silently. In mechanism diagrams, `kind=DATA`, `MODEL`, or `ILLUSTRATION` provides a reusable semantic starting point. `ILLUSTRATION` is also dashed, so the distinction is not color-only. These are defaults, not a frozen scientific ontology.
 
 The separate `blender-biomedical` route is available for molecular/cellular 3D and animation and delegates through the `viz-bio-cell-mol` DATA/MODEL/ILLUSTRATION handoff rather than pretending to be a 2D template.
 
