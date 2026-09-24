@@ -17,14 +17,15 @@ def finalize_figure(
     formats: tuple[str, ...] | list[str] | None = None,
     dpi: int = 300,
     close: bool = True,
-    bbox_inches: str | None = "tight",
+    bbox_inches: str | None = None,
     pad_inches: float = 0.05,
     facecolor: str = "white",
 ) -> list[Path]:
     """Export one figure to stable vector/raster targets.
 
-    If no format is provided and ``out_path`` has no suffix, V1 exports PDF,
-    SVG, and PNG. Raster DPI is explicit; vector exports remain vector.
+    The default does not use ``bbox_inches='tight'`` because tight cropping
+    changes the physical canvas size and can invalidate journal-size contracts.
+    Callers may opt into tight cropping explicitly for review-only derivatives.
     """
 
     import matplotlib.pyplot as plt
@@ -44,17 +45,20 @@ def finalize_figure(
     invalid = sorted(set(formats) - SUPPORTED_FORMATS)
     if invalid:
         raise ValueError(f"Unsupported figure format(s): {', '.join(invalid)}")
+    if dpi <= 0:
+        raise ValueError("dpi must be positive")
 
     stem.parent.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
     for fmt in formats:
         target = stem.with_suffix(f".{fmt}")
-        kwargs = {
+        kwargs: dict[str, object] = {
             "format": fmt,
-            "bbox_inches": bbox_inches,
-            "pad_inches": pad_inches,
             "facecolor": facecolor,
         }
+        if bbox_inches is not None:
+            kwargs["bbox_inches"] = bbox_inches
+            kwargs["pad_inches"] = pad_inches
         if fmt not in VECTOR_FORMATS:
             kwargs["dpi"] = dpi
         fig.savefig(target, **kwargs)
