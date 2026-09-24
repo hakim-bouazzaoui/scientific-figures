@@ -1,0 +1,105 @@
+# AGENTS.md
+
+Permanent instructions for any coding agent or LLM working in this repository.
+
+## 1. Priorities
+
+Use this order when decisions conflict:
+
+1. scientific truth and fidelity to the supplied data;
+2. reproducibility and provenance;
+3. interpretability at the final display size;
+4. statistical and visual honesty;
+5. target-journal or target-medium requirements;
+6. visual quality;
+7. implementation convenience.
+
+Never improve appearance by changing scientific meaning.
+
+## 2. Start from the scientific purpose
+
+Before final rendering, establish a Figure Contract or an equivalent explicit specification containing at least:
+
+- the main claim or communication goal;
+- the Results-level question when the figure is for a manuscript;
+- target medium (`manuscript`, `slides`, `poster`, `web`);
+- data sources and transformations;
+- panel roles for multi-panel figures;
+- selected renderer(s);
+- output formats.
+
+For a small single-panel request, this contract may remain concise. Do not force unnecessary ceremony.
+
+## 3. Data integrity
+
+- Do not fabricate data, uncertainty, sample sizes, significance, labels, biological mechanisms, or clinical outcomes.
+- Do not silently exclude rows, patients, samples, genes, variants, models, or time points.
+- Record nontrivial filters, aggregation, normalization, imputation, smoothing, and thresholding.
+- When a plot uses an analysis package such as `maftools`, record the function and important analysis parameters, not only the final graphic.
+- Prefer deterministic sorting and explicit random seeds where randomness is used.
+
+## 4. Visual system
+
+Read `references/house-style.md` for the default quantitative style and `references/visual-foundations.md` for typography/color/layout principles.
+
+The house style is inspired by visual conventions observed in `ChenLiu-1996/figures4papers`, but this repository must not copy upstream source code or documentation. Reimplement behavior independently and keep attribution in `docs/REFERENCE_SOURCES.md`.
+
+A target journal or an explicit user style can override the house defaults. Such overrides must be recorded; do not silently mix profiles.
+
+## 5. Multi-panel figures
+
+Read `references/multipanel.md`.
+
+- A main manuscript figure should normally answer one Results-level scientific question.
+- Panels need distinct inferential roles; do not assemble dashboards of redundant metrics.
+- Give more space to the scientifically important panel when appropriate.
+- Comparable panels should use comparable axes, scales, legends, color semantics, and plot-area geometry unless the difference is intentional.
+- Use physical-point placement for panel labels when possible.
+
+## 6. Renderer routing
+
+Read `assets/render_registry.json` and `references/domain-renderers.md`.
+
+Use the most suitable scientific renderer instead of forcing everything through Matplotlib.
+
+Examples:
+
+- general quantitative/statistical plots -> Matplotlib;
+- complex annotated heatmaps / oncoprints -> ComplexHeatmap;
+- MAF-centric cancer genomics -> maftools;
+- complex set intersections -> ComplexUpset;
+- advanced table-integrated forest plots -> forestplot;
+- genomic locus/browser tracks -> pyGenomeTracks;
+- circular/chord/genome/phylogeny -> pyCirclize;
+- editable mechanism/workflow schematics -> Draw.io-compatible vector workflow;
+- molecular/cellular 3D and animation -> external `viz-bio-cell-mol` workflow.
+
+Do not install external packages silently. Report missing dependencies and preserve a reproducible command/environment plan.
+
+## 7. Assets and licenses
+
+Read `docs/LICENSES_AND_ASSETS.md` before importing third-party visual assets.
+
+Bioicons must be handled per icon: preserve author, license, source, and modification information. Never assume all Bioicons assets inherit the MIT license of the Bioicons website code.
+
+GPL tools such as pyGenomeTracks and forestplot are external dependencies; do not copy their source into this repository.
+
+## 8. Exports
+
+For manuscript figures, prefer editable/vector masters (`PDF`, `SVG`) plus a review raster. Use raster-only output when the scientific data are inherently raster/image-based or the target requires it.
+
+Keep SVG text editable when practical. Export DPI does not replace correct physical dimensions and font sizes.
+
+## 9. QC levels
+
+Use three levels:
+
+- `draft`: code/data sanity, successful rendering, non-empty outputs;
+- `review`: draft checks plus rendered text/layout/contrast/panel geometry checks and visual inspection;
+- `final`: review checks plus frozen provenance, hashes, target requirements, asset licenses, reproducibility lock, and final-size inspection.
+
+Automated QC never replaces scientific review.
+
+## 10. LLM neutrality
+
+Do not put canonical project state under `.codex/`, `.claude/`, or another provider directory. Canonical state belongs under `.scifig/`. Provider-specific installation instructions may point to the same `skills/scientific-figures/` directory.

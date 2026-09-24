@@ -1,0 +1,177 @@
+# Core CLI
+
+The `scifig` command operates on provider-neutral files under `.scifig/`. It does not install optional renderers or infer scientific meaning from filenames.
+
+## 1. Create and validate a Figure Contract
+
+```bash
+scifig plan fig2 \
+  --purpose manuscript \
+  --claim "ctDNA burden decreases during response and rises at progression" \
+  --results-question "How does ctDNA evolve across treatment states?" \
+  --figure-type timeline
+
+scifig validate .scifig/figures/fig2/contract.yaml
+```
+
+For manuscript figures, add `claim.results_question` before review/final rendering. Record real data sources, exclusions, transformations, statistical choices, and target dimensions in the contract rather than relying on plotting code comments.
+
+## 2. Route a renderer
+
+```bash
+scifig route roc
+scifig route oncoprint
+scifig route --contract .scifig/figures/fig2/contract.yaml --write-back
+```
+
+Routing is deterministic metadata resolution only. It never silently installs or executes an external dependency. Adapter-backed execution is available for Matplotlib templates, pyCirclize, pyGenomeTracks, ComplexHeatmap, maftools, ComplexUpset, forestplot, Draw.io-compatible vector sources, and the `viz-bio-cell-mol` handoff.
+
+## 3. Snapshot, evolve, and bind a paper palette
+
+```bash
+scifig palette validate .scifig/paper-palette.yaml
+scifig palette freeze .scifig/paper-palette.yaml
+scifig palette bind .scifig/paper-palette.yaml .scifig/figures/fig1/contract.yaml .scifig/figures/fig2/contract.yaml
+scifig palette cross-check .scifig/paper-palette.yaml .scifig/figures/*/contract.yaml
+```
+
+Here `freeze` means **record a reproducible snapshot**, not make the palette immutable forever. It normalizes hexadecimal colors, switches the current version to `status: frozen`, and writes a SHA-256 lock. Use `scifig palette thaw` to return it to editable draft status, change colors or semantic roles deliberately, then freeze again to create a new snapshot/hash. Existing figure contracts keep the hash of the snapshot they used. Cross-figure drift is advisory by default; add `--strict` only for a deliberate final reproduction gate.
+
+## 4. Audit rendered outputs
+
+```bash
+scifig audit results/fig2.pdf results/fig2.png \
+  --geometry .scifig/figures/fig2/geometry.json \
+  --palette .scifig/paper-palette.yaml \
+  --contract .scifig/figures/fig2/contract.yaml \
+  --qa-dir results/qc \
+  --report .scifig/figures/fig2/audit.json
+```
+
+The current core audits raster sanity, PDF extractable text/fonts/replacement glyphs, text collisions, declared panel alignment in physical points, palette contrast/perceptual separation, and contract-level accessibility declarations. Font embedding, color separation, collisions, and the 1.5 pt alignment target are **warnings by default**. Use `--strict` only when you intentionally want selected visual deviations to become blocking. The 1.5 pt value is an internal QC target, not a journal rule.
+
+## 5. Create and verify a reproducibility manifest
+
+```bash
+scifig manifest .scifig/figures/fig2/contract.yaml \
+  --renderer matplotlib \
+  --palette .scifig/paper-palette.yaml \
+  --input data/fig2.tsv \
+  --code scripts/fig2.py \
+  --output results/fig2.pdf \
+  --output results/fig2.png \
+  --command "python scripts/fig2.py" \
+  --write .scifig/figures/fig2/manifest.json
+
+scifig repro-check .scifig/figures/fig2/manifest.json
+```
+
+The manifest records contract/palette hashes, input/code/output hashes, renderer identity/version, command, Python/platform information, and key package versions. `repro-check` fails when a recorded file or bound contract/palette has drifted.
+
+## 6. Package a frozen figure
+
+```bash
+scifig package \
+  .scifig/figures/fig2/contract.yaml \
+  .scifig/figures/fig2/manifest.json \
+  --out packages/fig2
+```
+
+Packaging refuses a drifted manifest and creates a portable bundle containing the contract, manifest, rendered outputs, palette when available, and checksums.
+
+## 7. Discover, initialize, and render a reusable template
+
+```bash
+scifig template list
+scifig template show roc
+scifig template init roc fig3a \
+  --out-dir .scifig/figures/fig3a \
+  --data data/fig3a.tsv \
+  --claim "The model separates positive and negative observations"
+
+# Plan first
+scifig render .scifig/figures/fig3a/render.yaml
+
+# Execute intentionally
+scifig render .scifig/figures/fig3a/render.yaml --execute
+```
+
+External adapters never install their own dependencies. Plan files and generated scripts/configuration remain inspectable.
+
+## 8. Build and audit a figure set
+
+```bash
+scifig set init paper-main \
+  .scifig/figures/fig1/contract.yaml \
+  .scifig/figures/fig2/contract.yaml \
+  --purpose manuscript \
+  --output fig1=results/fig1.pdf \
+  --output fig2=results/fig2.pdf \
+  --out .scifig/figure-set.json
+
+scifig set audit .scifig/figure-set.json --root .
+```
+
+Typography and palette consistency findings are advisory. Missing contracts remain integrity errors.
+
+## 9. Derive slides, poster, web, or PowerPoint assets
+
+```bash
+scifig derive \
+  .scifig/figures/fig2/contract.yaml \
+  .scifig/figures/fig2/render.yaml \
+  --purpose slides \
+  --out-dir derivatives/fig2-slides
+
+scifig derive \
+  .scifig/figures/fig2/contract.yaml \
+  .scifig/figures/fig2/render.yaml \
+  --purpose slides \
+  --powerpoint \
+  --out-dir derivatives/fig2-ppt
+```
+
+For Matplotlib templates, the derivative canvas, typography, and transparency are applied at render time. These are true re-renders from the same scientific specification, not enlarged manuscript rasters.
+
+## 10. Generate conservative caption and alt-text scaffolds
+
+```bash
+scifig text .scifig/figures/fig2/contract.yaml \
+  --out .scifig/figures/fig2/text-artifacts.json
+```
+
+These drafts intentionally do not invent sample sizes, tests, p-values, confidence intervals, or exclusions.
+
+## 11. Optional PPTX-native composition
+
+Install the optional dependency when needed:
+
+```bash
+python -m pip install -e '.[pptx]'
+```
+
+Then:
+
+```bash
+scifig pptx derivatives/fig1-ppt/figure.png derivatives/fig2-ppt/figure.png \
+  --title "Figure 1" --title "Figure 2" \
+  --out figures.pptx
+```
+
+The PPTX file is a presentation artifact, not the scientific source of truth.
+
+## 12. Verify a journal profile explicitly
+
+```bash
+scifig journal init "Target Journal" --out .scifig/journals/target.json
+scifig journal validate .scifig/journals/target.json
+
+scifig journal verify .scifig/journals/target.json \
+  --source "OFFICIAL_SOURCE_URL_OR_REFERENCE" \
+  --accessed-at 2026-09-24 \
+  --requirements-json verified-requirements.json
+```
+
+A profile cannot be marked `verified` without recorded sources, access date, and explicit requirements. The tool never treats remembered journal conventions as verified policy.
+
+See `docs/ORCHESTRATION.md` for the V1.3 workflow in more detail.

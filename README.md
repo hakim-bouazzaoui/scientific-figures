@@ -1,5 +1,115 @@
 # scientific-figures
 
-LLM-agnostic toolkit and workflow for reproducible, publication-quality scientific figures for manuscripts, presentations, posters, and related scientific communication.
+`scientific-figures` is a renderer-agnostic, LLM-agnostic toolkit for reproducible scientific figures used in manuscripts, presentations, posters, reports, and web communication.
 
-The implementation is being bootstrapped on a dedicated branch. See the project pull requests for the current architecture and development plan.
+It separates four concerns that are often mixed together:
+
+1. **scientific intent** — what the figure must establish;
+2. **visual system** — typography, color, axes, layout, panel hierarchy, and export conventions;
+3. **renderer selection** — Matplotlib, R/Bioconductor, pyGenomeTracks, pyCirclize, Draw.io, Blender, or another specialized backend;
+4. **quality control** — rendered geometry, typography, collisions, accessibility, provenance, and reproducibility.
+
+## Design principles
+
+- Scientific correctness is more important than visual polish.
+- The default quantitative house style is a clean reimplementation of conventions observed in `ChenLiu-1996/figures4papers`; no upstream code or prose is vendored.
+- Multi-panel figures are organized as scientific arguments, not dashboards.
+- A paper can snapshot a semantic palette so recurring methods, cohorts, treatments, states, and outcomes stay coherent across figures while remaining explicitly evolvable.
+- Manuscript, slide, poster, and web outputs are re-rendered from the same scientific specification rather than raster-resized from one another.
+- Specialized scientific software remains specialized; this repository orchestrates it instead of reimplementing it.
+- Every external asset and every nontrivial transformation must be traceable.
+- Canonical agent/project state is provider-neutral so ChatGPT, Codex, Claude, Cursor, or another capable agent can use the same contracts.
+
+## Architecture
+
+```text
+request / data / manuscript context
+              |
+              v
+        Figure Contract
+              |
+              v
+   renderer + style routing
+              |
+     +--------+---------+----------------+----------------+
+     |                  |                |                |
+ Matplotlib       R/Bioconductor   genome tools     vector / 3D
+     |                  |                |                |
+     +------------------+----------------+----------------+
+                              |
+                              v
+                       multi-panel compose
+                              |
+                              v
+                         rendered QC
+                              |
+                              v
+                 paper / slides / poster / web
+```
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`references/house-style.md`](references/house-style.md), and [`docs/REFERENCE_SOURCES.md`](docs/REFERENCE_SOURCES.md).
+
+## Current capabilities
+
+The repository now provides the complete V1.0–V1.3 stack:
+
+- Python style/export/layout helpers under `src/scifig/`;
+- exact-canvas export by default (tight cropping is opt-in);
+- packaged runtime registry, schemas, house style, and medium profiles;
+- Figure Contract creation/validation and deterministic renderer routing;
+- versioned paper-palette snapshots with SHA-256 lock, contract binding, thaw/revision, and cross-figure drift audit;
+- raster/PDF/font/glyph/collision/alignment/accessibility QC, advisory for visual preferences by default;
+- reproducibility manifests, environment capture, drift checks, and portable packaging;
+- adapters for pyCirclize, pyGenomeTracks, ComplexHeatmap, maftools, ComplexUpset, R forestplot, Bioicons, editable Draw.io, and the external `viz-bio-cell-mol` workflow;
+- reusable templates for model performance, distributions, clinical timelines, KM/forest, CNV/lollipop/signatures, heatmaps/oncoprints, genome tracks, Circos, UpSet, MAF figures, cohort flow, ML architecture, and biological mechanisms;
+- figure-set manifests and cross-figure consistency review;
+- true manuscript/slides/poster/web derivatives from the same scientific specification;
+- PowerPoint-oriented SVG + transparent PNG derivatives and an optional PPTX composition layer;
+- conservative caption/alt-text scaffolds and explicit journal-profile verification.
+
+See [`docs/TEMPLATES.md`](docs/TEMPLATES.md), [`docs/ORCHESTRATION.md`](docs/ORCHESTRATION.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Install for development
+
+```bash
+python -m pip install -e '.[dev,qc]'
+pytest
+```
+
+For optional native PowerPoint composition:
+
+```bash
+python -m pip install -e '.[pptx]'
+```
+
+The core intentionally keeps specialized backends external. R/Bioconductor tools, `pyGenomeTracks`, diagrams.net/Draw.io, Blender, and similar tools are not silently installed.
+
+## CLI quick start
+
+```bash
+scifig plan fig1 --purpose manuscript --claim "Main scientific claim" --figure-type roc
+scifig validate .scifig/figures/fig1/contract.yaml
+scifig route --contract .scifig/figures/fig1/contract.yaml --write-back
+
+scifig palette freeze .scifig/paper-palette.yaml  # snapshot, not permanent immutability
+scifig palette bind .scifig/paper-palette.yaml .scifig/figures/fig1/contract.yaml
+
+scifig audit results/fig1.pdf results/fig1.png \
+  --geometry .scifig/figures/fig1/geometry.json \
+  --palette .scifig/paper-palette.yaml \
+  --contract .scifig/figures/fig1/contract.yaml
+
+scifig template init roc fig2a \
+  --out-dir .scifig/figures/fig2a \
+  --data data/fig2a.tsv \
+  --claim "The model discriminates the two classes"
+scifig render .scifig/figures/fig2a/render.yaml --execute
+
+scifig derive \
+  .scifig/figures/fig2a/contract.yaml \
+  .scifig/figures/fig2a/render.yaml \
+  --purpose slides --powerpoint \
+  --out-dir derivatives/fig2a-ppt
+```
+
+See [`docs/CLI.md`](docs/CLI.md) for the complete workflow and [`docs/QC.md`](docs/QC.md) for the meaning and limitations of each automated gate.

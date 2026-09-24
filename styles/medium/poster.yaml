@@ -1,0 +1,18 @@
+schema_version: 1
+profile_id: medium-poster-v1
+purpose: poster
+status: active_generic
+typography:
+  final_viewing_distance_priority: true
+  scale_relative_to_manuscript: large
+layout:
+  information_density: reduced
+  prefer_short_labels: true
+  prefer_direct_labels_when_clean: true
+  minimize_nested_legends: true
+export:
+  preferred: [pdf, svg]
+  review: [png]
+notes:
+  - Poster dimensions and minimum text size must come from the actual poster format.
+  - Re-render rather than raster-upscale manuscript figures.

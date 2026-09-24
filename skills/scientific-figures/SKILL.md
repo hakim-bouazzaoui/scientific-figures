@@ -1,0 +1,112 @@
+---
+name: scientific-figures
+description: >-
+  Plan, create, revise, audit, and export scientific figures for manuscripts,
+  presentations, posters, and reports. Route each task to the appropriate
+  quantitative, genomic, biomedical, vector, or 3D renderer while preserving
+  the project style, scientific provenance, and final-size quality controls.
+---
+
+# Scientific Figures
+
+This skill is platform-neutral. ChatGPT, Codex, Claude Code, Cursor, or another capable agent should operate on the same Figure Contracts, paper palette, manifests, audit artifacts, figure-set manifests, and derivative specifications.
+
+## Core rule
+
+A figure is a scientific communication artifact, not decoration. Preserve the supplied evidence and make the visual encoding serve the claim.
+
+## Operational procedure
+
+1. Read the task, data, scientific context, and target medium.
+2. Create or update a Figure Contract. Prefer `scifig plan` for a new nontrivial figure and always run `scifig validate` before final rendering.
+3. Resolve the renderer with `scifig route`; `--contract ... --write-back` records the decision. Routing never authorizes silent dependency installation.
+4. Read only the references needed for the task:
+   - quantitative house style -> `references/house-style.md`
+   - typography/color/layout/transforms -> `references/visual-foundations.md`
+   - multi-panel manuscript figure -> `references/multipanel.md`
+   - domain/specialized renderer -> `references/domain-renderers.md`
+   - third-party assets -> `docs/LICENSES_AND_ASSETS.md`
+   - reusable templates -> `docs/TEMPLATES.md`
+   - cross-figure/presentation orchestration -> `docs/ORCHESTRATION.md`
+5. Apply style precedence: scientific constraint -> current paper-palette snapshot when one is intentionally bound -> verified venue -> medium -> domain -> house -> documented exception.
+6. If a paper palette is used, treat `freeze` as a reproducible snapshot rather than permanent immutability. It may remain draft while iterating; before a reproducible final figure, snapshot it, bind its id/hash to affected contracts, and run the cross-figure audit. To evolve it later, thaw, edit, and snapshot again.
+7. Prefer a reusable template when it accurately matches the scientific object. Use `scifig template list/show/init`; do not force the data into a template whose semantics do not fit.
+8. Render the same scientific specification separately for manuscript/slides/poster/web; do not raster-resize one medium into another. Use `scifig derive` for medium-specific contract/render-spec derivatives.
+9. For PowerPoint delivery, prefer the derivative SVG plus transparent PNG fallback from `scifig derive ... --purpose slides --powerpoint`. Treat an optional `.pptx` composition as a presentation artifact, not as the source of truth.
+10. For Matplotlib multi-panel figures, write a geometry manifest after final layout and declare comparable-panel alignment groups plus any intentional exemptions.
+11. Run `scifig audit` at review/final stage. The core checks raster sanity, PDF text/fonts/replacement glyphs, likely PDF text collisions, physical alignment, palette contrast/perceptual separation, and contract accessibility declarations. Visual deviations are warnings by default; use `--strict` only for an intentionally rigid final gate.
+12. When several figures belong to the same paper/presentation, create a `scifig set` manifest and audit cross-figure typography/palette consistency. Treat those consistency findings as advisory unless scientific/reproducibility integrity is affected.
+13. At final stage, create a `scifig manifest`, run `scifig repro-check`, then package only a non-drifted figure.
+14. Caption/alt-text generation is scaffolding only. Never infer or invent statistics, sample sizes, exclusions, or effects that are not present in the verified analysis/contract.
+15. Never mark a journal profile `verified` unless current official/user-provided guidance, source(s), access date, and explicit requirements are recorded.
+
+See `docs/CLI.md`, `docs/QC.md`, and `docs/ORCHESTRATION.md` for command details and gate limitations.
+
+## Renderer policy
+
+Do not force all figures through one backend.
+
+- Matplotlib: default quantitative and mixed panels.
+- pyCirclize: circular/chord/genome/phylogeny.
+- pyGenomeTracks: locus and genome-browser tracks.
+- ComplexHeatmap: complex annotated heatmaps and oncoprints.
+- maftools: MAF-centric cancer genomics and associated analyses.
+- ComplexUpset: complex set intersections.
+- R forestplot: advanced table-integrated forest plots.
+- Draw.io-compatible vector workflow: editable mechanism/workflow/architecture sources.
+- `viz-bio-cell-mol`: specialized molecular/cellular 3D and animation.
+
+The registry is packaged with the Python project and mirrored at `assets/render_registry.json` for human inspection. Missing external dependencies are reported, not silently installed.
+
+## Paper palette policy
+
+House palette, paper palette, and numeric colormap are different concepts.
+
+- House palette: default visual language.
+- Paper palette: semantic identity of recurring categorical entities across a paper.
+- Colormap: numeric-to-color mapping for a quantitative variable.
+
+A paper-palette snapshot is identified by a canonical SHA-256. `frozen` means the current snapshot is reproducible, not that the palette can never evolve. Do not hand-edit a frozen snapshot merely to silence drift; instead `thaw`, make the visual change deliberately, snapshot again, re-bind only affected contracts, and regenerate/audit affected figures.
+
+## Multi-panel policy
+
+A manuscript figure should normally answer one major Results-level question. Panels should contribute different inferential roles rather than repeat metrics. Comparable panels should declare the physical edges that must align. The current 1.5 pt tolerance is an internal QC default, not a journal requirement. Asymmetric hero panels, insets, and special colorbar structures may be exempted only with an explicit reason.
+
+## Integrity gates
+
+Never:
+
+- fabricate values, uncertainty, biological mechanisms, sample sizes, or statistical significance;
+- hide exclusions or transformations;
+- use a color scale inconsistent with the variable type;
+- imply statistical certainty not present in the data;
+- change recurring semantic colors across figures without a deliberate palette change;
+- claim a journal profile is verified unless current official/user-provided guidance was checked and recorded;
+- treat third-party icons as license-free;
+- silently update reproducibility hashes after a drift finding;
+- treat automated QC as a substitute for final-size visual and scientific review;
+- treat a PowerPoint/slide derivative as permission to change scientific content silently.
+
+## Project state
+
+Canonical agent-independent state belongs under `.scifig/`:
+
+```text
+.scifig/
+  project.yaml
+  paper-palette.yaml
+  paper-palette.yaml.lock.json
+  datasets.json
+  figure-set.json
+  journals/<journal>.json
+  figures/<figure_id>/contract.yaml
+  figures/<figure_id>/render.yaml
+  figures/<figure_id>/geometry.json
+  figures/<figure_id>/manifest.json
+  figures/<figure_id>/audit.json
+  figures/<figure_id>/text-artifacts.json
+```
+
+Derived manuscript/slide/poster/web files may live under a separate `derivatives/` or project-defined output directory, but should retain provenance back to the canonical contract/render spec.
+
+Do not make `.codex/`, `.claude/`, or another provider directory the canonical scientific record.

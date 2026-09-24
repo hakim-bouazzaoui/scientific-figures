@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scientific-figures"
+version = "0.2.0.dev0"
+description = "LLM-agnostic scientific figure production, routing, styling, and QC"
+requires-python = ">=3.10"
+dependencies = [
+  "jsonschema>=4.23",
+  "matplotlib>=3.8",
+  "numpy>=1.26",
+  "PyYAML>=6.0",
+]
+
+[project.scripts]
+scifig = "scifig.main_cli:main"
+
+[project.optional-dependencies]
+qc = [
+  "Pillow>=10",
+  "PyMuPDF>=1.24",
+]
+circos = [
+  "pycirclize>=1.9",
+]
+pptx = [
+  "python-pptx>=1.0",
+]
+dev = [
+  "build>=1.2",
+  "pytest>=8",
+  "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"scifig.resources" = ["*.json", "*.yaml", "medium/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

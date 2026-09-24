@@ -1,0 +1,27 @@
+schema_version: 1
+profile_id: medium-slides-v1
+purpose: slides
+status: active_generic
+canvas:
+  aspect_ratio: '16:9'
+  width_in: 13.333
+  height_in: 7.5
+typography:
+  base_pt_hint: 24
+  axis_label_pt_hint: 24
+  tick_pt_hint: 20
+  legend_pt_hint: 20
+  panel_label_pt_hint: 24
+layout:
+  information_density: reduced
+  prefer_direct_labels_when_clean: true
+  simplify_legends: true
+  avoid_manuscript_scale_text: true
+  allow_progressive_variants: true
+export:
+  preferred: [svg, png]
+  transparent_background_allowed: true
+  raster_dpi_default: 200
+notes:
+  - Re-render from the scientific specification; do not enlarge the manuscript PNG.
+  - Keep paper-level semantic colors stable when useful, but allow explicit presentation-specific evolution.

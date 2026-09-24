@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/scientific-figures/render-spec.schema.json",
+  "title": "Scientific Figures Render Spec",
+  "type": "object",
+  "required": ["schema_version", "renderer_id", "figure_type", "output"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "renderer_id": {"type": "string", "minLength": 1},
+    "figure_type": {"type": "string", "minLength": 1},
+    "inputs": {"type": "object"},
+    "output": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "width_in": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "height_in": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "dpi": {"type": ["integer", "null"], "minimum": 36}
+      },
+      "additionalProperties": true
+    },
+    "options": {"type": "object"},
+    "provenance": {"type": "object"},
+    "notes": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": true
+}

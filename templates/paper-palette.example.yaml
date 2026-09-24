@@ -1,0 +1,15 @@
+schema_version: 1
+palette_id: example-paper-v1
+paper_id: replace-me
+status: draft
+semantic:
+  focal_method: '#0F4D92'
+  comparator: '#B64342'
+  related_positive: '#8BCF8B'
+  neutral: '#CFCECE'
+chart_roles:
+  primary_curve: focal_method
+  baseline_curve: comparator
+notes:
+  - Freeze only after recurring methods/cohorts/states have stable assignments.
+  - Data colormaps remain separate from this categorical identity palette.
