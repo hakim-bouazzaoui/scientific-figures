@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .base import dependency_findings, execute_adapter_plan, write_adapter_plan
-from . import complexheatmap, complexupset, forestplot_r, maftools, pycirclize, pygenometracks, viz_bio_cell_mol
+from . import complexheatmap, complexupset, forestplot_r, maftools, matplotlib_template, pycirclize, pygenometracks, viz_bio_cell_mol
 
 Planner = Callable[[dict[str, Any], str | Path], dict[str, Any]]
 
 PLANNERS: dict[str, Planner] = {
+    "matplotlib": matplotlib_template.plan,
     "pycirclize": pycirclize.plan,
     "pygenometracks": pygenometracks.plan,
     "complexheatmap": complexheatmap.plan,
