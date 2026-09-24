@@ -1,0 +1,58 @@
+schema_version: 1
+profile_id: house-figures4papers-v1
+status: active
+provenance:
+  inspiration: ChenLiu-1996/figures4papers
+  integration: clean-room reimplementation of observed visual conventions
+  upstream_code_vendored: false
+typography:
+  family: [Arial, Helvetica, DejaVu Sans, sans-serif]
+  base_pt: 16
+  compact_panel_pt: [15, 16]
+  large_comparison_pt: 24
+  editable_svg_text: true
+axes:
+  top_spine: false
+  right_spine: false
+  compact_linewidth_pt: 2.0
+  default_linewidth_pt: 2.5
+  large_linewidth_pt: 3.0
+legend:
+  frame: false
+export:
+  default_formats: [pdf, svg, png]
+  default_raster_dpi: 300
+  dense_raster_dpi: 600
+  background: white
+palette:
+  blue_main: '#0F4D92'
+  blue_secondary: '#3775BA'
+  green_1: '#DDF3DE'
+  green_2: '#AADCA9'
+  green_3: '#8BCF8B'
+  red_1: '#F6CFCB'
+  red_2: '#E9A6A1'
+  red_strong: '#B64342'
+  neutral: '#CFCECE'
+  highlight: '#FFD700'
+  teal: '#42949E'
+  violet: '#9A4D8E'
+  gray_mid: '#767676'
+  gray_dark: '#4D4D4D'
+  gray_deep: '#272727'
+  concept_gray: '#6F6F6F'
+semantic_defaults:
+  focal_method: blue_main
+  related_positive: green_3
+  comparator: red_strong
+  background_or_neutral: neutral
+  highlight: highlight
+rules:
+  - Keep a recurring semantic category visually stable across panels and figures when it helps interpretation.
+  - Treat paper palettes as evolvable versioned snapshots, not permanent immutable choices.
+  - Prefer a small semantic palette over unrelated colors, but biology and data meaning override house defaults.
+  - Use redundant encoding when grayscale or category separation would otherwise be fragile.
+  - Direct numeric labels are appropriate when exact values are important and remain legible.
+  - Very wide figures are allowed when necessary to preserve readable multi-metric comparisons.
+  - Dedicated legend axes are allowed when they improve plot-area cleanliness.
+  - Do not auto-tighten y limits in a way that exaggerates effect size; axis policy must be explicit.
