@@ -9,27 +9,31 @@ description: >-
 
 # Scientific Figures
 
-This skill is intentionally platform-neutral. The same directory can be referenced or linked from Codex, Claude Code, Cursor, or another agent environment.
+This skill is platform-neutral. ChatGPT, Codex, Claude Code, Cursor, or another capable agent should operate on the same Figure Contracts, paper palette, manifests, and audit artifacts.
 
 ## Core rule
 
 A figure is a scientific communication artifact, not decoration. Preserve the supplied evidence and make the visual encoding serve the claim.
 
-## Routing procedure
+## Operational procedure
 
-1. Read the task, available data, and target medium.
-2. For a nontrivial figure, create or update a Figure Contract following `schemas/figure-contract.schema.json`.
-3. Read `assets/render_registry.json` and choose the renderer by scientific/data fit before aesthetic preference.
+1. Read the task, data, scientific context, and target medium.
+2. Create or update a Figure Contract. Prefer `scifig plan` for a new nontrivial figure and always run `scifig validate` before final rendering.
+3. Resolve the renderer with `scifig route`; `--contract ... --write-back` records the decision. Routing never authorizes silent dependency installation.
 4. Read only the references needed for the task:
    - quantitative house style -> `references/house-style.md`
    - typography/color/layout/transforms -> `references/visual-foundations.md`
    - multi-panel manuscript figure -> `references/multipanel.md`
-   - domain or specialized renderer -> `references/domain-renderers.md`
+   - domain/specialized renderer -> `references/domain-renderers.md`
    - third-party assets -> `docs/LICENSES_AND_ASSETS.md`
-5. Apply the house style unless the user or target venue supplies a different profile.
-6. Render the same scientific specification separately for manuscript/slides/poster when more than one medium is requested; do not merely resize a raster.
-7. Run QC appropriate to `draft`, `review`, or `final` status.
-8. Preserve code, configuration, transforms, source paths, and hashes needed to reproduce the final output.
+5. Apply style precedence: scientific constraint -> current paper-palette snapshot when one is intentionally bound -> verified venue -> medium -> domain -> house -> documented exception.
+6. If a paper palette is used, treat `freeze` as a reproducible snapshot rather than permanent immutability. It may remain draft while iterating; before a reproducible final figure, snapshot it, bind its id/hash to affected contracts, and run the cross-figure audit. To evolve it later, thaw, edit, and snapshot again.
+7. Render the same scientific specification separately for manuscript/slides/poster/web; do not raster-resize one medium into another.
+8. For Matplotlib multi-panel figures, write a geometry manifest after final layout and declare comparable-panel alignment groups plus any intentional exemptions.
+9. Run `scifig audit` at review/final stage. The core checks raster sanity, PDF text/fonts/replacement glyphs, likely PDF text collisions, physical alignment, palette contrast/perceptual separation, and contract accessibility declarations. Visual deviations are warnings by default; use `--strict` only for an intentionally rigid final gate.
+10. At final stage, create a `scifig manifest`, run `scifig repro-check`, then package only a non-drifted figure.
+
+See `docs/CLI.md` and `docs/QC.md` for command details and gate limitations.
 
 ## Renderer policy
 
@@ -45,48 +49,50 @@ Do not force all figures through one backend.
 - Draw.io-compatible vector workflow: editable mechanism/workflow schematics.
 - `viz-bio-cell-mol`: specialized molecular/cellular 3D and animation.
 
-Missing dependencies are reported, not silently installed.
+The registry is packaged with the Python project and mirrored at `assets/render_registry.json` for human inspection. Missing external dependencies are reported, not silently installed.
 
-## Style priority
+## Paper palette policy
 
-Apply style in this order:
+House palette, paper palette, and numeric colormap are different concepts.
 
-1. scientific constraints and data meaning;
-2. frozen paper palette and recurring semantic mappings;
-3. target journal/venue requirements when verified;
-4. medium profile;
-5. domain profile;
-6. default house style;
-7. figure-specific documented exceptions.
+- House palette: default visual language.
+- Paper palette: semantic identity of recurring categorical entities across a paper.
+- Colormap: numeric-to-color mapping for a quantitative variable.
+
+A paper-palette snapshot is identified by a canonical SHA-256. `frozen` means the current snapshot is reproducible, not that the palette can never evolve. Do not hand-edit a frozen snapshot merely to silence drift; instead `thaw`, make the visual change deliberately, snapshot again, re-bind only affected contracts, and regenerate/audit affected figures.
 
 ## Multi-panel policy
 
-A manuscript figure should normally answer one major Results-level question. Panels should contribute different inferential roles rather than repeat metrics. Use physical alignment checks for comparable panels and record intentional exceptions.
+A manuscript figure should normally answer one major Results-level question. Panels should contribute different inferential roles rather than repeat metrics. Comparable panels should declare the physical edges that must align. The current 1.5 pt tolerance is an internal QC default, not a journal requirement. Asymmetric hero panels, insets, and special colorbar structures may be exempted only with an explicit reason.
 
 ## Integrity gates
 
 Never:
 
-- fabricate values or biological mechanisms;
-- hide exclusions;
+- fabricate values, uncertainty, biological mechanisms, sample sizes, or statistical significance;
+- hide exclusions or transformations;
 - use a color scale inconsistent with the variable type;
 - imply statistical certainty not present in the data;
-- change semantic colors across a figure set without recording the decision;
+- change recurring semantic colors across figures without a deliberate palette change;
 - claim a journal profile is verified unless current official/user-provided guidance was checked;
-- treat third-party icons as license-free.
+- treat third-party icons as license-free;
+- silently update reproducibility hashes after a drift finding;
+- treat automated QC as a substitute for final-size visual and scientific review.
 
 ## Project state
 
-Canonical agent-independent state belongs under `.scifig/`, for example:
+Canonical agent-independent state belongs under `.scifig/`:
 
 ```text
 .scifig/
   project.yaml
   paper-palette.yaml
+  paper-palette.yaml.lock.json
   datasets.json
   figures/<figure_id>/contract.yaml
+  figures/<figure_id>/geometry.json
   figures/<figure_id>/manifest.json
-  figures/<figure_id>/audit.jsonl
+  figures/<figure_id>/audit.json
 ```
 
-Do not make `.codex/` or `.claude/` the canonical scientific record.
+Do not make `.codex/`, `.claude/`, or another provider directory the canonical scientific record.
