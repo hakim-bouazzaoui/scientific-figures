@@ -26,15 +26,17 @@
 
 ## V1.1 — biomedical and genomic adapters
 
-- [ ] pyCirclize adapter
-- [ ] pyGenomeTracks config/CLI adapter
-- [ ] ComplexHeatmap R adapter
-- [ ] maftools R adapter
-- [ ] ComplexUpset R adapter
-- [ ] forestplot R adapter
-- [ ] Bioicons indexed asset provider with per-icon license manifest
-- [ ] external `viz-bio-cell-mol` handoff contract
-- [ ] adapter-backed `scifig render` execution layer
+- [x] pyCirclize plan/execution adapter (currently chord, Circos, circular-genome)
+- [x] pyGenomeTracks config/CLI adapter
+- [x] ComplexHeatmap R adapter (heatmap + oncoprint)
+- [x] maftools R adapter for common MAF figures with analytical provenance
+- [x] ComplexUpset R adapter
+- [x] forestplot R adapter
+- [x] Bioicons indexed asset provider with per-icon license/source/author/hash manifest
+- [x] external `viz-bio-cell-mol` handoff contract preserving DATA/MODEL/ILLUSTRATION
+- [x] adapter-backed `scifig render` layer; plan-only by default, explicit `--execute`, never installs dependencies silently
+
+Coverage is deliberately explicit rather than pretending every upstream function is wrapped. New subtypes can be added to the same render-spec/adapter contract without changing the core architecture.
 
 ## V1.2 — reusable figure catalog
 
