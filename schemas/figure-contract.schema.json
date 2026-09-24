@@ -45,9 +45,7 @@
         "required": ["id", "role", "purpose"],
         "properties": {
           "id": {"type": "string", "minLength": 1},
-          "role": {
-            "enum": ["setup", "representative", "primary", "control", "decomposition", "stratification", "validation", "stress", "boundary", "mechanism", "summary", "other"]
-          },
+          "role": {"enum": ["setup", "representative", "primary", "control", "decomposition", "stratification", "validation", "stress", "boundary", "mechanism", "summary", "other"]},
           "purpose": {"type": "string", "minLength": 1},
           "renderer": {"type": ["string", "null"]}
         },
@@ -57,6 +55,7 @@
     "renderer": {
       "type": "object",
       "properties": {
+        "figure_type": {"type": ["string", "null"]},
         "preferred": {"type": ["string", "null"]},
         "selected": {"type": ["string", "null"]},
         "selection_reason": {"type": ["string", "null"]}
@@ -71,12 +70,26 @@
         "domain_profile": {"type": ["string", "null"]},
         "journal_profile": {"type": ["string", "null"]},
         "paper_palette": {"type": ["string", "null"]},
+        "paper_palette_id": {"type": ["string", "null"]},
+        "paper_palette_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "semantic_colors": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+        },
         "exceptions": {"type": "array", "items": {"type": "object"}}
       },
       "additionalProperties": true
     },
     "statistics": {"type": "object"},
-    "accessibility": {"type": "object"},
+    "accessibility": {
+      "type": "object",
+      "properties": {
+        "color_only_encoding": {"type": "boolean"},
+        "redundant_encodings": {"type": "array", "items": {"type": "string"}},
+        "alt_text": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
     "provenance": {"type": "object"},
     "outputs": {
       "type": "array",
