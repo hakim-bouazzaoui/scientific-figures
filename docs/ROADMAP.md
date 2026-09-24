@@ -1,6 +1,6 @@
 # Roadmap
 
-## V1.0 — core contracts and quantitative renderer
+## V1.0 — core contracts, routing, QC, and quantitative renderer
 
 - [x] LLM-agnostic architecture
 - [x] clean house-style implementation
@@ -11,16 +11,18 @@
 - [x] Figure Contract schema
 - [x] upstream reference/license documentation
 - [x] medium profiles: manuscript / slides / poster / web
-- [x] paper-palette schema + stable canonical hash
-- [ ] paper-palette cross-figure validator and freeze CLI
-- [ ] command-line interface (`scifig plan`, `render`, `audit`, `package`)
-- [ ] rendered raster sanity audit
-- [ ] PDF text/font audit
-- [ ] physical panel-alignment audit with explicit exemptions
-- [ ] collision audit and marked QA overlay
-- [ ] accessibility/color audit
-- [ ] reproducibility manifest + environment capture
-- [ ] visual regression fixtures and tests
+- [x] paper-palette schema + normalized canonical hash
+- [x] paper-palette freeze/lock + Figure Contract binding + cross-figure drift validator
+- [x] Figure Contract CLI (`scifig plan`, `validate`)
+- [x] deterministic renderer routing CLI (`scifig route`) with contract write-back
+- [x] rendered raster sanity audit
+- [x] PDF text/font/replacement-glyph audit
+- [x] physical panel-alignment audit with explicit exemptions; internal default tolerance 1.5 pt
+- [x] PDF text-collision audit and marked QA overlay
+- [x] accessibility/color audit (contrast, Delta-E screen, color-only/alt-text contract checks)
+- [x] reproducibility manifest + environment capture + drift audit
+- [x] reproducibility packaging with checksums
+- [x] runtime registry/schemas/style profiles packaged for normal wheel installs
 
 ## V1.1 — biomedical and genomic adapters
 
@@ -32,6 +34,7 @@
 - [ ] forestplot R adapter
 - [ ] Bioicons indexed asset provider with per-icon license manifest
 - [ ] external `viz-bio-cell-mol` handoff contract
+- [ ] adapter-backed `scifig render` execution layer
 
 ## V1.2 — reusable figure catalog
 
@@ -56,8 +59,7 @@ Priority templates:
 ## V1.3 — paper- and presentation-level orchestration
 
 - [ ] figure-set manifest
-- [ ] cross-figure semantic-color drift audit
-- [ ] figure-set typography consistency audit
+- [ ] cross-figure typography consistency audit
 - [ ] manuscript vs slides derivative generation from one contract
 - [ ] PowerPoint-oriented SVG/transparent PNG export profiles
 - [ ] optional PPTX-native composition layer
@@ -66,6 +68,7 @@ Priority templates:
 
 ## Later
 
+- optional, advisory visual-regression baselines when a figure family benefits from them; avoid brittle pixel-perfect CI across renderer/font versions;
 - journal-specific verified profiles maintained with access date/source;
 - richer image-panel integrity checks;
 - reproducible graphical-abstract workflow;
