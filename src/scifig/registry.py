@@ -29,16 +29,9 @@ def get_renderer(renderer_id: str, path: str | Path | None = None) -> dict[str, 
     return matches[0]
 
 
-def candidate_renderers(
-    figure_type: str,
-    path: str | Path | None = None,
-) -> list[dict[str, Any]]:
+def candidate_renderers(figure_type: str, path: str | Path | None = None) -> list[dict[str, Any]]:
     payload = load_registry(path)
-    return [
-        item
-        for item in payload["renderers"]
-        if figure_type in item.get("figure_types", [])
-    ]
+    return [item for item in payload["renderers"] if figure_type in item.get("figure_types", [])]
 
 
 def route_renderer(
@@ -57,26 +50,12 @@ def route_renderer(
         matches = [item for item in candidates if item.get("id") == preferred]
         if not matches:
             available = ", ".join(str(item.get("id")) for item in candidates)
-            raise ValueError(
-                f"Preferred renderer {preferred!r} cannot render {figure_type!r}; "
-                f"candidates: {available}"
-            )
+            raise ValueError(f"Preferred renderer {preferred!r} cannot render {figure_type!r}; candidates: {available}")
         selected = matches[0]
         reason = "explicit preferred renderer compatible with figure type"
     else:
-        rank = {
-            "core": 0,
-            "external-specialized": 1,
-            "external-optional": 2,
-            "planned-adapter": 3,
-        }
-        selected = sorted(
-            candidates,
-            key=lambda item: (
-                rank.get(str(item.get("status")), 9),
-                str(item.get("id")),
-            ),
-        )[0]
+        rank = {"core": 0, "adapter-available": 1, "external-specialized": 2, "external-optional": 3, "planned-adapter": 4}
+        selected = sorted(candidates, key=lambda item: (rank.get(str(item.get("status")), 9), str(item.get("id"))))[0]
         reason = "deterministic registry routing; no dependency was installed or executed"
 
     return {
