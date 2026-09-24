@@ -1,0 +1,14 @@
+schema_version: 1
+profile_id: medium-web-v1
+purpose: web
+status: active_generic
+typography:
+  prioritize_screen_legibility: true
+layout:
+  information_density: moderate
+export:
+  preferred: [svg, png]
+  raster_dpi_default: 144
+accessibility:
+  alt_text_expected: true
+  preserve_text_as_text_in_svg_when_practical: true
