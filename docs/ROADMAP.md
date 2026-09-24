@@ -10,8 +10,9 @@
 - [x] renderer registry
 - [x] Figure Contract schema
 - [x] upstream reference/license documentation
-- [ ] medium profiles: manuscript / slides / poster / web
-- [ ] paper-palette schema + freeze/hash validator
+- [x] medium profiles: manuscript / slides / poster / web
+- [x] paper-palette schema + stable canonical hash
+- [ ] paper-palette cross-figure validator and freeze CLI
 - [ ] command-line interface (`scifig plan`, `render`, `audit`, `package`)
 - [ ] rendered raster sanity audit
 - [ ] PDF text/font audit
