@@ -78,7 +78,7 @@ def test_template_cli_list_and_init(tmp_path: Path, capsys):
 
 
 def test_template_status_filter_is_explicit(capsys):
-    assert main(["template", "list", "--status", "scaffold-only"]) == 0
+    assert main(["template", "list", "--status", "adapter-ready"]) == 0
     output = capsys.readouterr().out
     assert "ml-architecture" in output
     assert '"roc"' not in output

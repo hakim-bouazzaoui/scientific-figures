@@ -55,7 +55,7 @@ def finalize_figure(
         target = stem.with_suffix(f".{fmt}")
         kwargs: dict[str, object] = {
             "format": fmt,
-            "facecolor": facecolor,
+            "facecolor": "none" if transparent else facecolor,
             "transparent": transparent,
         }
         if bbox_inches is not None:

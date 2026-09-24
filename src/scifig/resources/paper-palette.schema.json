@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/scientific-figures/paper-palette.schema.json",
+  "title": "Scientific Figures Paper Palette",
+  "type": "object",
+  "required": ["schema_version", "palette_id", "paper_id", "status", "semantic"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "palette_id": {"type": "string", "minLength": 1},
+    "paper_id": {"type": "string", "minLength": 1},
+    "status": {"enum": ["draft", "frozen"]},
+    "semantic": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+    },
+    "chart_roles": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "notes": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": true
+}

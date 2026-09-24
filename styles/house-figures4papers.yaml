@@ -5,7 +5,6 @@ provenance:
   inspiration: ChenLiu-1996/figures4papers
   integration: clean-room reimplementation of observed visual conventions
   upstream_code_vendored: false
-
 typography:
   family: [Arial, Helvetica, DejaVu Sans, sans-serif]
   base_pt: 16
@@ -49,9 +48,10 @@ semantic_defaults:
   background_or_neutral: neutral
   highlight: highlight
 rules:
-  - Keep a recurring semantic category visually stable across panels and figures.
-  - Prefer a small semantic palette over unrelated colors.
-  - Use black bar edges and optional hatching when grayscale or category separation requires redundant encoding.
+  - Keep a recurring semantic category visually stable across panels and figures when it helps interpretation.
+  - Treat paper palettes as evolvable versioned snapshots, not permanent immutable choices.
+  - Prefer a small semantic palette over unrelated colors, but biology and data meaning override house defaults.
+  - Use redundant encoding when grayscale or category separation would otherwise be fragile.
   - Direct numeric labels are appropriate when exact values are important and remain legible.
   - Very wide figures are allowed when necessary to preserve readable multi-metric comparisons.
   - Dedicated legend axes are allowed when they improve plot-area cleanliness.
