@@ -1,4 +1,4 @@
-"""Paper-level semantic palette loading, validation, freezing, and cross-figure audit."""
+"""Paper-level semantic palette loading, validation, snapshots, and cross-figure audit."""
 
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ def validate_paper_palette(payload: dict[str, Any]) -> None:
 
 
 def canonical_palette_sha256(payload: dict[str, Any]) -> str:
-    """Hash normalized complete palette content for a stable frozen identity."""
+    """Hash normalized complete palette content for a reproducible snapshot."""
 
     validate_paper_palette(payload)
     normalized = normalize_paper_palette(payload)
@@ -100,7 +100,12 @@ def freeze_paper_palette(
     *,
     lock_path: str | Path | None = None,
 ) -> tuple[Path, Path, dict[str, Any]]:
-    """Normalize and freeze a palette, then write a tamper-evident lock file."""
+    """Write a reproducible palette snapshot.
+
+    ``frozen`` means "reference snapshot for reproducibility", not "never edit
+    again". A palette may later be thawed, changed, and frozen again, producing
+    a new hash. Older figure contracts retain their previous bound hash.
+    """
 
     source = Path(path)
     payload = normalize_paper_palette(load_paper_palette(source))
@@ -125,6 +130,7 @@ def freeze_paper_palette(
         "paper_id": payload["paper_id"],
         "palette_sha256": digest,
         "source": source.name,
+        "semantics": "reproducible_snapshot_not_permanent_immutability",
     }
     lock_target = (
         Path(lock_path)
@@ -138,22 +144,65 @@ def freeze_paper_palette(
     return source, lock_target, lock
 
 
-def audit_palette_lock(path: str | Path, lock_path: str | Path) -> list[str]:
+def thaw_paper_palette(path: str | Path) -> Path:
+    """Return a frozen palette to draft status so it can evolve explicitly."""
+
+    source = Path(path)
+    payload = normalize_paper_palette(load_paper_palette(source))
+    payload["status"] = "draft"
+    if source.suffix.lower() == ".json":
+        source.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    else:
+        source.write_text(
+            yaml.safe_dump(payload, sort_keys=False, allow_unicode=True),
+            encoding="utf-8",
+        )
+    return source
+
+
+def audit_palette_lock(
+    path: str | Path,
+    lock_path: str | Path,
+    *,
+    strict: bool = False,
+) -> list[dict[str, str]]:
+    """Compare a palette with a prior snapshot.
+
+    Drift is advisory by default because palettes are allowed to evolve. Use
+    ``strict=True`` only for a deliberately frozen submission/reproduction gate.
+    """
+
     payload = load_paper_palette(path)
     lock = json.loads(Path(lock_path).read_text(encoding="utf-8"))
-    reasons: list[str] = []
+    severity = "error" if strict else "warning"
+    findings: list[dict[str, str]] = []
     if payload.get("status") != "frozen":
-        reasons.append("palette status is not frozen")
+        findings.append(
+            {
+                "severity": "warning",
+                "message": "palette status is draft; this is allowed while iterating",
+            }
+        )
     expected = lock.get("palette_sha256")
     if not isinstance(expected, str) or not SHA256_RE.fullmatch(expected):
-        reasons.append("lock has no valid palette_sha256")
+        findings.append(
+            {"severity": "error", "message": "lock has no valid palette_sha256"}
+        )
     elif canonical_palette_sha256(payload) != expected:
-        reasons.append("palette hash drift")
+        findings.append(
+            {
+                "severity": severity,
+                "message": "palette differs from the recorded snapshot",
+            }
+        )
     if lock.get("palette_id") != payload.get("palette_id"):
-        reasons.append("palette_id mismatch")
+        findings.append({"severity": severity, "message": "palette_id mismatch"})
     if lock.get("paper_id") != payload.get("paper_id"):
-        reasons.append("paper_id mismatch")
-    return reasons
+        findings.append({"severity": severity, "message": "paper_id mismatch"})
+    return findings
 
 
 def bind_palette_to_contract(
@@ -162,12 +211,13 @@ def bind_palette_to_contract(
     *,
     palette_reference: str | None = None,
 ) -> dict[str, Any]:
-    """Bind a frozen paper palette id/hash to one Figure Contract."""
+    """Bind the current frozen snapshot id/hash to one Figure Contract."""
 
     validate_paper_palette(palette)
     if palette.get("status") != "frozen":
         raise ValueError(
-            "paper palette must be frozen before binding to a Figure Contract"
+            "paper palette must be frozen before binding a reproducible snapshot; "
+            "you can keep iterating in draft status and freeze only when useful"
         )
     bound = deepcopy(contract)
     style = bound.setdefault("style", {})
@@ -182,11 +232,18 @@ def bind_palette_to_contract(
 def audit_palette_contracts(
     palette: dict[str, Any],
     contracts: Iterable[dict[str, Any]],
+    *,
+    strict: bool = False,
 ) -> list[dict[str, str]]:
-    """Audit cross-figure semantic palette binding and color drift."""
+    """Audit cross-figure semantic palette binding and color drift.
+
+    Visual drift is a warning by default. ``strict=True`` upgrades explicit
+    palette/hash/color drift to errors for a chosen final reproduction gate.
+    """
 
     validate_paper_palette(palette)
     digest = canonical_palette_sha256(palette)
+    drift_severity = "error" if strict else "warning"
     findings: list[dict[str, str]] = []
     for contract in contracts:
         figure_id = str(contract.get("figure_id", "<unknown>"))
@@ -205,17 +262,17 @@ def audit_palette_contracts(
         if bound_id and bound_id != palette["palette_id"]:
             findings.append(
                 {
-                    "severity": "error",
+                    "severity": drift_severity,
                     "figure_id": figure_id,
-                    "message": f"palette_id drift: {bound_id!r}",
+                    "message": f"palette_id differs from current reference: {bound_id!r}",
                 }
             )
         if bound_hash and bound_hash != digest:
             findings.append(
                 {
-                    "severity": "error",
+                    "severity": drift_severity,
                     "figure_id": figure_id,
-                    "message": "paper_palette_sha256 drift",
+                    "message": "figure is bound to a different palette snapshot",
                 }
             )
         if not bound_id or not bound_hash:
@@ -223,7 +280,7 @@ def audit_palette_contracts(
                 {
                     "severity": "warning",
                     "figure_id": figure_id,
-                    "message": "contract is not fully bound to frozen palette id/hash",
+                    "message": "contract is not bound to a palette snapshot",
                 }
             )
 
@@ -236,16 +293,16 @@ def audit_palette_contracts(
                         {
                             "severity": "warning",
                             "figure_id": figure_id,
-                            "message": f"semantic role {role!r} is not defined in paper palette",
+                            "message": f"semantic role {role!r} is not defined in current palette",
                         }
                     )
                 elif isinstance(observed, str) and observed.upper() != expected.upper():
                     findings.append(
                         {
-                            "severity": "error",
+                            "severity": drift_severity,
                             "figure_id": figure_id,
                             "message": (
-                                f"semantic color drift for {role!r}: "
+                                f"semantic color differs for {role!r}: "
                                 f"{observed} != {expected}"
                             ),
                         }
