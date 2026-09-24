@@ -1,0 +1,22 @@
+schema_version: 1
+profile_id: medium-manuscript-v1
+purpose: manuscript
+status: generic_defaults_not_journal_requirements
+canvas:
+  physical_width_required_for_final: true
+  single_column_hint_mm: 89
+  double_column_hint_mm: 183
+  note: Verify the actual target journal before final submission.
+typography:
+  inspect_at_final_physical_size: true
+  preferred_family: [Arial, Helvetica, DejaVu Sans, sans-serif]
+  minimum_final_text_pt_hint: 7
+  panel_label_pt_hint: 8
+layout:
+  information_density: compact
+  prefer_vector_for_line_art: true
+  allow_asymmetric_hero_panel: true
+export:
+  preferred: [pdf, svg]
+  review: [png]
+  raster_dpi_default: 300
