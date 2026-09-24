@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/scientific-figures/figure-manifest.schema.json",
+  "title": "Scientific Figures Reproducibility Manifest",
+  "type": "object",
+  "required": ["schema_version", "figure_id", "contract", "renderer", "files", "environment"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "figure_id": {"type": "string", "minLength": 1},
+    "created_at_utc": {"type": "string", "minLength": 1},
+    "project_root": {"type": "string"},
+    "contract": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "additionalProperties": true
+    },
+    "renderer": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "version": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "palette": {
+      "type": ["object", "null"],
+      "properties": {
+        "path": {"type": "string"},
+        "palette_id": {"type": "string"},
+        "paper_id": {"type": "string"},
+        "status": {"enum": ["draft", "frozen"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "additionalProperties": true
+    },
+    "files": {
+      "type": "object",
+      "required": ["inputs", "code", "outputs"],
+      "properties": {
+        "inputs": {"type": "array", "items": {"$ref": "#/$defs/fileRecord"}},
+        "code": {"type": "array", "items": {"$ref": "#/$defs/fileRecord"}},
+        "outputs": {"type": "array", "items": {"$ref": "#/$defs/fileRecord"}}
+      },
+      "additionalProperties": false
+    },
+    "environment": {"type": "object"},
+    "command": {"type": ["string", "null"]}
+  },
+  "$defs": {
+    "fileRecord": {
+      "type": "object",
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "bytes": {"type": ["integer", "null"], "minimum": 0},
+        "missing": {"type": "boolean"}
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}
