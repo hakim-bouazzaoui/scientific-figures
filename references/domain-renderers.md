@@ -1,0 +1,95 @@
+# Domain renderer selection
+
+The renderer is chosen for scientific fit first. The same visual house can be expressed through multiple backends, but forcing one backend onto every scientific object produces worse figures.
+
+## Matplotlib core
+
+Use for ordinary quantitative plots and mixed manuscript panels:
+
+- bars and intervals;
+- distributions;
+- scatter/parity;
+- trends/longitudinal curves;
+- ROC/PR/calibration;
+- simple heatmaps;
+- simple forest plots;
+- custom multi-panel composites.
+
+## pyCirclize
+
+Use for:
+
+- Circos-like genomic views;
+- chord diagrams;
+- circular genomic tracks;
+- comparative genomics;
+- circular phylogenies.
+
+It is Matplotlib-based, so prefer returning its `Figure` into the common export/QC layer instead of treating the produced image as an opaque raster.
+
+## pyGenomeTracks
+
+Use when the scientific object is a genome-browser/locus view:
+
+- BigWig signal tracks;
+- genes/features from BED/GTF;
+- bedGraph/peaks;
+- links/arcs;
+- Hi-C matrices;
+- FASTA/MAF and related track types.
+
+Generate a versioned `tracks.ini`, exact region, command, tool version, and input hashes. Its GPL-3 source remains external.
+
+## ComplexHeatmap
+
+Use for high-dimensional annotated heatmaps and oncoprints where annotations are first-class:
+
+- multi-omic matrices;
+- methylation/expression combinations;
+- rich clinical/technical annotations;
+- genomic alteration oncoprints;
+- heatmap lists with aligned annotations.
+
+Keep it in native R/grid rather than reconstructing the same complexity manually in Matplotlib.
+
+## maftools
+
+Use when the input/analysis is MAF-centric cancer genomics:
+
+- cohort oncoplots;
+- gene/protein lollipop plots;
+- rainfall/hypermutation views;
+- somatic interaction plots;
+- signatures;
+- cohort comparisons;
+- GISTIC/CNV-related summaries.
+
+Record analytical parameters because maftools often does more than drawing.
+
+## ComplexUpset
+
+Use for nontrivial intersections among several sets, especially when the figure needs ggplot annotations or highlighted queries. Avoid Venn diagrams for complex multi-set quantitative comparisons by default.
+
+If the complete figure is already built in ComplexHeatmap, its UpSet support may reduce cross-backend complexity.
+
+## forestplot (R)
+
+Use for advanced table-integrated forest plots, multiple confidence intervals per row, mathematical text, custom CI drawing, and rich grid cells.
+
+Use the core Matplotlib forest helper for simple effect-size panels inside a Matplotlib composite.
+
+## Editable vector schematics
+
+Use a Draw.io-compatible source when topology, labels, arrows, and icons must remain manually editable for publication. The vector source should be authoritative; SVG/PDF are exports.
+
+Arrows must have explicit semantics: causal, temporal, data flow, association, activation/inhibition, or purely illustrative.
+
+## Bioicons
+
+Bioicons is an asset provider, not a renderer. Search/select SVG assets by scientific meaning and license. Store per-icon provenance and attribution.
+
+## Molecular/cellular 3D and animation
+
+Delegate to `hakim-bouazzaoui/viz-bio-cell-mol` when 3D, molecular structure, reaction-diffusion, or biological animation is genuinely informative.
+
+Its DATA / MODEL / ILLUSTRATION classification remains authoritative. Do not add 3D or motion merely for visual impact.

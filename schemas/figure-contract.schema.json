@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/scientific-figures/figure-contract.schema.json",
+  "title": "Scientific Figures Figure Contract",
+  "type": "object",
+  "required": ["schema_version", "figure_id", "purpose", "claim", "outputs"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "figure_id": {"type": "string", "minLength": 1},
+    "purpose": {"enum": ["manuscript", "slides", "poster", "web", "report", "exploratory"]},
+    "claim": {
+      "type": "object",
+      "required": ["main"],
+      "properties": {
+        "main": {"type": "string", "minLength": 1},
+        "five_second_takeaway": {"type": "string"},
+        "results_question": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "journal": {"type": ["string", "null"]},
+        "journal_profile_status": {"enum": ["none", "estimated", "verified"]},
+        "width_mm": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "height_mm": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "aspect_ratio": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "sources": {"type": "array", "items": {"type": "string"}},
+        "exclusions": {"type": "array", "items": {"type": "object"}},
+        "transformations": {"type": "array", "items": {"type": "object"}}
+      },
+      "additionalProperties": true
+    },
+    "panels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "purpose"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "role": {
+            "enum": ["setup", "representative", "primary", "control", "decomposition", "stratification", "validation", "stress", "boundary", "mechanism", "summary", "other"]
+          },
+          "purpose": {"type": "string", "minLength": 1},
+          "renderer": {"type": ["string", "null"]}
+        },
+        "additionalProperties": true
+      }
+    },
+    "renderer": {
+      "type": "object",
+      "properties": {
+        "preferred": {"type": ["string", "null"]},
+        "selected": {"type": ["string", "null"]},
+        "selection_reason": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "house_profile": {"type": "string"},
+        "medium_profile": {"type": ["string", "null"]},
+        "domain_profile": {"type": ["string", "null"]},
+        "journal_profile": {"type": ["string", "null"]},
+        "paper_palette": {"type": ["string", "null"]},
+        "exceptions": {"type": "array", "items": {"type": "object"}}
+      },
+      "additionalProperties": true
+    },
+    "statistics": {"type": "object"},
+    "accessibility": {"type": "object"},
+    "provenance": {"type": "object"},
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"enum": ["pdf", "svg", "png", "tif", "tiff", "pptx", "drawio", "mp4", "webm"]}
+    },
+    "qc_level": {"enum": ["draft", "review", "final"]}
+  },
+  "additionalProperties": true
+}
