@@ -40,23 +40,29 @@ Coverage is deliberately explicit rather than pretending every upstream function
 
 ## V1.2 — reusable figure catalog
 
-Priority templates:
+The catalog is operational and exposes status per template: `ready`, `adapter-ready`, or `scaffold-only`.
 
-- [ ] ROC / PR / calibration / confusion matrix
-- [ ] distribution + paired change
-- [ ] longitudinal patient/treatment timeline
-- [ ] Kaplan–Meier
-- [ ] simple and advanced forest plots
-- [ ] complex heatmap / oncoprint
-- [ ] genomic tracks
-- [ ] chromosome / CNV genome profile
-- [ ] variant/protein-domain lollipop
-- [ ] mutation signatures
-- [ ] Circos / structural variants
-- [ ] UpSet
-- [ ] cohort flowchart
-- [ ] ML architecture and multimodal model schematic
-- [ ] mechanism/workflow schematic
+- [x] ROC / PR / calibration / confusion matrix
+- [x] paired longitudinal change
+- [x] longitudinal patient/treatment timeline
+- [x] Kaplan–Meier (descriptive KM; no fabricated CI/log-rank p-value)
+- [x] simple forest plot + advanced forestplot-R template
+- [x] complex heatmap / oncoprint through ComplexHeatmap
+- [x] genomic tracks through pyGenomeTracks
+- [x] chromosome / CNV genome profile
+- [x] variant/protein-position lollipop
+- [x] mutational-signature exposure visualization (visualization only; no signature inference)
+- [x] Circos / structural-variant link template
+- [x] UpSet template
+- [x] MAF oncoplot and MAF lollipop templates
+- [x] `scifig template list/show/init` scaffolding workflow
+- [ ] general distribution template family
+- [ ] richer multi-omics annotation presets layered on the ComplexHeatmap heatmap template
+- [ ] executable cohort-flow vector adapter (scaffold exists)
+- [ ] executable ML / multimodal architecture vector adapter (scaffold exists)
+- [ ] executable mechanism/workflow vector adapter (scaffold exists)
+
+See `docs/TEMPLATES.md` for required columns, scientific limitations, and execution status.
 
 ## V1.3 — paper- and presentation-level orchestration
 
