@@ -1,0 +1,414 @@
+"""Command-line interface for contracts, routing, QC, and reproducibility."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Sequence
+
+from .contract import (
+    ContractValidationError,
+    contract_warnings,
+    load_contract,
+    new_contract,
+    save_contract,
+)
+from .layout import audit_alignment_manifest
+from .manifest import (
+    audit_figure_manifest,
+    build_figure_manifest,
+    load_manifest,
+    package_figure,
+    write_manifest,
+)
+from .palette import (
+    audit_palette_contracts,
+    audit_palette_lock,
+    bind_palette_to_contract,
+    freeze_paper_palette,
+    load_paper_palette,
+)
+from .qc import (
+    audit_accessibility_contract,
+    audit_color_set,
+    audit_outputs,
+    findings_summary,
+    write_audit_report,
+)
+from .registry import route_renderer
+
+
+def _json_print(payload: Any) -> None:
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+def _exit_for_findings(findings: list[dict[str, Any]]) -> int:
+    return 2 if any(item.get("severity") == "error" for item in findings) else 0
+
+
+def _cmd_plan(args: argparse.Namespace) -> int:
+    contract = new_contract(
+        args.figure_id,
+        purpose=args.purpose,
+        claim=args.claim,
+        outputs=args.outputs,
+        figure_type=args.figure_type,
+        qc_level=args.qc_level,
+    )
+    if args.results_question:
+        contract["claim"]["results_question"] = args.results_question
+    target = (
+        Path(args.out)
+        if args.out
+        else Path(".scifig") / "figures" / args.figure_id / "contract.yaml"
+    )
+    save_contract(contract, target)
+    _json_print(
+        {
+            "contract": str(target),
+            "warnings": contract_warnings(contract),
+        }
+    )
+    return 0
+
+
+def _cmd_validate(args: argparse.Namespace) -> int:
+    try:
+        contract = load_contract(args.contract)
+    except (ContractValidationError, ValueError, TypeError) as exc:
+        _json_print({"valid": False, "error": str(exc)})
+        return 2
+    warnings = contract_warnings(contract)
+    _json_print(
+        {
+            "valid": True,
+            "figure_id": contract["figure_id"],
+            "warnings": warnings,
+        }
+    )
+    return 0
+
+
+def _cmd_route(args: argparse.Namespace) -> int:
+    contract = load_contract(args.contract) if args.contract else None
+    renderer = (contract or {}).get("renderer") or {}
+    figure_type = args.figure_type or renderer.get("figure_type")
+    if not figure_type:
+        raise ValueError(
+            "figure type is required, either positionally or in "
+            "contract.renderer.figure_type"
+        )
+    preferred = args.preferred or renderer.get("preferred")
+    result = route_renderer(figure_type, preferred=preferred)
+    if contract is not None and args.write_back:
+        contract["renderer"]["selected"] = result["selected"]["id"]
+        contract["renderer"]["selection_reason"] = result["selection_reason"]
+        save_contract(contract, args.contract)
+        result["contract_updated"] = str(args.contract)
+    _json_print(result)
+    return 0
+
+
+def _cmd_palette_validate(args: argparse.Namespace) -> int:
+    palette = load_paper_palette(args.palette)
+    _json_print(
+        {
+            "valid": True,
+            "palette_id": palette["palette_id"],
+            "status": palette["status"],
+        }
+    )
+    return 0
+
+
+def _cmd_palette_freeze(args: argparse.Namespace) -> int:
+    source, lock, payload = freeze_paper_palette(
+        args.palette,
+        lock_path=args.lock,
+    )
+    _json_print({"palette": str(source), "lock": str(lock), **payload})
+    return 0
+
+
+def _cmd_palette_check_lock(args: argparse.Namespace) -> int:
+    reasons = audit_palette_lock(args.palette, args.lock)
+    _json_print({"ok": not reasons, "reasons": reasons})
+    return 2 if reasons else 0
+
+
+def _cmd_palette_bind(args: argparse.Namespace) -> int:
+    palette = load_paper_palette(args.palette)
+    updated: list[str] = []
+    for contract_path in args.contracts:
+        contract = load_contract(contract_path)
+        bound = bind_palette_to_contract(
+            palette,
+            contract,
+            palette_reference=args.reference or str(args.palette),
+        )
+        save_contract(bound, contract_path)
+        updated.append(str(contract_path))
+    _json_print(
+        {
+            "palette_id": palette["palette_id"],
+            "updated_contracts": updated,
+        }
+    )
+    return 0
+
+
+def _cmd_palette_cross(args: argparse.Namespace) -> int:
+    palette = load_paper_palette(args.palette)
+    contracts = [load_contract(path) for path in args.contracts]
+    findings = audit_palette_contracts(palette, contracts)
+    _json_print(
+        {"palette_id": palette["palette_id"], "findings": findings}
+    )
+    return _exit_for_findings(findings)
+
+
+def _cmd_audit(args: argparse.Namespace) -> int:
+    report = audit_outputs(args.outputs, qa_dir=args.qa_dir)
+    findings: list[dict[str, Any]] = []
+    for item in report["reports"]:
+        findings.extend(item.get("findings", []))
+
+    if args.geometry:
+        geometry = json.loads(Path(args.geometry).read_text(encoding="utf-8"))
+        alignment_findings = audit_alignment_manifest(
+            geometry,
+            tolerance_pt=args.alignment_tolerance_pt,
+        )
+        report["alignment"] = {
+            "tolerance_pt": args.alignment_tolerance_pt,
+            "findings": alignment_findings,
+        }
+        findings.extend(alignment_findings)
+
+    if args.palette:
+        palette = load_paper_palette(args.palette)
+        color_accessibility = audit_color_set(
+            palette["semantic"],
+            background=args.background,
+            min_contrast=args.min_contrast,
+            min_delta_e=args.min_delta_e,
+        )
+        report["color_accessibility"] = color_accessibility
+        findings.extend(color_accessibility["findings"])
+
+    if args.contract:
+        contract_accessibility = audit_accessibility_contract(
+            load_contract(args.contract)
+        )
+        report["contract_accessibility"] = contract_accessibility
+        findings.extend(contract_accessibility["findings"])
+
+    report["summary"] = findings_summary([{"findings": findings}])
+    if args.report:
+        write_audit_report(report, args.report)
+    _json_print(report)
+    return _exit_for_findings(findings)
+
+
+def _cmd_manifest(args: argparse.Namespace) -> int:
+    payload = build_figure_manifest(
+        args.contract,
+        renderer_id=args.renderer,
+        input_files=args.input,
+        code_files=args.code,
+        output_files=args.output,
+        palette_path=args.palette,
+        project_root=args.project_root,
+        command=args.command,
+        renderer_version=args.renderer_version,
+        extra_packages=args.package,
+    )
+    target = (
+        Path(args.write)
+        if args.write
+        else Path(".scifig")
+        / "figures"
+        / payload["figure_id"]
+        / "manifest.json"
+    )
+    write_manifest(payload, target)
+    _json_print(
+        {"manifest": str(target), "figure_id": payload["figure_id"]}
+    )
+    return 0
+
+
+def _cmd_repro_check(args: argparse.Namespace) -> int:
+    manifest = load_manifest(args.manifest)
+    reasons = audit_figure_manifest(
+        manifest,
+        project_root=args.project_root,
+    )
+    _json_print({"ok": not reasons, "reasons": reasons})
+    return 2 if reasons else 0
+
+
+def _cmd_package(args: argparse.Namespace) -> int:
+    out = package_figure(
+        args.contract,
+        args.manifest,
+        args.out,
+        project_root=args.project_root,
+    )
+    _json_print({"package": str(out)})
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="scifig",
+        description="Scientific figure contracts, routing, QC, and reproducibility",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    plan = sub.add_parser("plan", help="create a Figure Contract skeleton")
+    plan.add_argument("figure_id")
+    plan.add_argument(
+        "--purpose",
+        required=True,
+        choices=[
+            "manuscript",
+            "slides",
+            "poster",
+            "web",
+            "report",
+            "exploratory",
+        ],
+    )
+    plan.add_argument("--claim", required=True)
+    plan.add_argument("--results-question")
+    plan.add_argument("--figure-type")
+    plan.add_argument("--outputs", nargs="+", default=["pdf", "svg", "png"])
+    plan.add_argument(
+        "--qc-level",
+        default="draft",
+        choices=["draft", "review", "final"],
+    )
+    plan.add_argument("--out")
+    plan.set_defaults(func=_cmd_plan)
+
+    validate = sub.add_parser("validate", help="validate a Figure Contract")
+    validate.add_argument("contract")
+    validate.set_defaults(func=_cmd_validate)
+
+    route = sub.add_parser(
+        "route",
+        help="resolve the registered renderer for a figure type or contract",
+    )
+    route.add_argument("figure_type", nargs="?")
+    route.add_argument("--contract")
+    route.add_argument("--preferred")
+    route.add_argument("--write-back", action="store_true")
+    route.set_defaults(func=_cmd_route)
+
+    palette = sub.add_parser("palette", help="paper-level palette operations")
+    palette_sub = palette.add_subparsers(
+        dest="palette_command",
+        required=True,
+    )
+    palette_validate = palette_sub.add_parser("validate")
+    palette_validate.add_argument("palette")
+    palette_validate.set_defaults(func=_cmd_palette_validate)
+
+    palette_freeze = palette_sub.add_parser("freeze")
+    palette_freeze.add_argument("palette")
+    palette_freeze.add_argument("--lock")
+    palette_freeze.set_defaults(func=_cmd_palette_freeze)
+
+    palette_lock = palette_sub.add_parser("check-lock")
+    palette_lock.add_argument("palette")
+    palette_lock.add_argument("lock")
+    palette_lock.set_defaults(func=_cmd_palette_check_lock)
+
+    palette_bind = palette_sub.add_parser("bind")
+    palette_bind.add_argument("palette")
+    palette_bind.add_argument("contracts", nargs="+")
+    palette_bind.add_argument("--reference")
+    palette_bind.set_defaults(func=_cmd_palette_bind)
+
+    palette_cross = palette_sub.add_parser("cross-check")
+    palette_cross.add_argument("palette")
+    palette_cross.add_argument("contracts", nargs="+")
+    palette_cross.set_defaults(func=_cmd_palette_cross)
+
+    audit = sub.add_parser(
+        "audit",
+        help="audit rendered outputs and optional geometry/palette",
+    )
+    audit.add_argument("outputs", nargs="*")
+    audit.add_argument("--geometry")
+    audit.add_argument("--palette")
+    audit.add_argument("--contract")
+    audit.add_argument("--report")
+    audit.add_argument("--qa-dir")
+    audit.add_argument("--alignment-tolerance-pt", type=float, default=1.5)
+    audit.add_argument("--background", default="#FFFFFF")
+    audit.add_argument("--min-contrast", type=float, default=3.0)
+    audit.add_argument("--min-delta-e", type=float, default=12.0)
+    audit.set_defaults(func=_cmd_audit)
+
+    manifest = sub.add_parser(
+        "manifest",
+        help="write a reproducibility manifest",
+    )
+    manifest.add_argument("contract")
+    manifest.add_argument("--renderer", required=True)
+    manifest.add_argument("--renderer-version")
+    manifest.add_argument("--palette")
+    manifest.add_argument("--input", action="append", default=[])
+    manifest.add_argument("--code", action="append", default=[])
+    manifest.add_argument("--output", action="append", default=[])
+    manifest.add_argument("--package", action="append", default=[])
+    manifest.add_argument("--command")
+    manifest.add_argument("--project-root", default=".")
+    manifest.add_argument("--write")
+    manifest.set_defaults(func=_cmd_manifest)
+
+    repro = sub.add_parser(
+        "repro-check",
+        help="verify a reproducibility manifest",
+    )
+    repro.add_argument("manifest")
+    repro.add_argument("--project-root", default=".")
+    repro.set_defaults(func=_cmd_repro_check)
+
+    package = sub.add_parser(
+        "package",
+        help="package contract, manifest, outputs, and checksums",
+    )
+    package.add_argument("contract")
+    package.add_argument("manifest")
+    package.add_argument("--out", required=True)
+    package.add_argument("--project-root", default=".")
+    package.set_defaults(func=_cmd_package)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return int(args.func(args))
+    except (
+        KeyError,
+        ValueError,
+        TypeError,
+        RuntimeError,
+        ContractValidationError,
+    ) as exc:
+        print(
+            json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
