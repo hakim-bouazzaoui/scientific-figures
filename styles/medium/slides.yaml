@@ -24,4 +24,4 @@ export:
   raster_dpi_default: 200
 notes:
   - Re-render from the scientific specification; do not enlarge the manuscript PNG.
-  - Keep paper-level semantic colors stable unless the presentation has an explicit alternative palette.
+  - Keep paper-level semantic colors stable when useful, but allow explicit presentation-specific evolution.
