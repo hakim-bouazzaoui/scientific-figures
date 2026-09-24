@@ -66,19 +66,22 @@ See `docs/TEMPLATES.md` for required columns, scientific limitations, and execut
 
 ## V1.3 — paper- and presentation-level orchestration
 
-- [ ] figure-set manifest
-- [ ] cross-figure typography consistency audit
-- [ ] manuscript vs slides derivative generation from one contract
-- [ ] PowerPoint-oriented SVG/transparent PNG export profiles
-- [ ] optional PPTX-native composition layer
-- [ ] caption + alt-text artifact generation
-- [ ] journal profile verification workflow
+- [x] figure-set manifest
+- [x] advisory cross-figure typography/palette consistency audit
+- [x] manuscript / slides / poster / web derivative generation from one scientific contract/render spec
+- [x] PowerPoint-oriented SVG + transparent PNG derivative specs
+- [x] optional PPTX-native composition layer (`python-pptx` extra)
+- [x] conservative caption + alt-text artifact generation
+- [x] journal profile verification workflow with explicit official sources, access date, and requirements
+- [x] medium parameters applied at Matplotlib render time rather than raster-resizing finished figures
+
+See `docs/ORCHESTRATION.md` for commands, guarantees, and limitations.
 
 ## Later
 
 - optional, advisory visual-regression baselines when a figure family benefits from them; avoid brittle pixel-perfect CI across renderer/font versions;
-- journal-specific verified profiles maintained with access date/source;
 - richer image-panel integrity checks;
 - reproducible graphical-abstract workflow;
 - optional corpus/reference-figure mining with explicit provenance;
-- additional domain renderers when they solve a recurring scientific need.
+- additional domain renderers when they solve a recurring scientific need;
+- release/versioning automation after the bootstrap branch is merged and stabilized in real projects.

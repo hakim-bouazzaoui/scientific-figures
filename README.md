@@ -49,25 +49,25 @@ request / data / manuscript context
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`references/house-style.md`](references/house-style.md), and [`docs/REFERENCE_SOURCES.md`](docs/REFERENCE_SOURCES.md).
 
-## V1 core
+## Current capabilities
 
-The core now provides:
+The repository now provides the complete V1.0–V1.3 stack:
 
 - Python style/export/layout helpers under `src/scifig/`;
 - exact-canvas export by default (tight cropping is opt-in);
 - packaged runtime registry, schemas, house style, and medium profiles;
-- Figure Contract creation/validation;
-- deterministic renderer routing without silent dependency installation;
+- Figure Contract creation/validation and deterministic renderer routing;
 - versioned paper-palette snapshots with SHA-256 lock, contract binding, thaw/revision, and cross-figure drift audit;
-- raster sanity QC;
-- PDF text/font/replacement-glyph QC;
-- physical multi-panel alignment QC with an internal 1.5 pt default tolerance and explicit exemptions;
-- PDF text-collision detection with optional marked QA overlay;
-- contrast/perceptual color screening plus contract-level accessibility checks;
-- complete figure manifests binding contract/palette/data/code/output hashes and environment metadata;
-- reproducibility drift checking and portable output packaging.
+- raster/PDF/font/glyph/collision/alignment/accessibility QC, advisory for visual preferences by default;
+- reproducibility manifests, environment capture, drift checks, and portable packaging;
+- adapters for pyCirclize, pyGenomeTracks, ComplexHeatmap, maftools, ComplexUpset, R forestplot, Bioicons, editable Draw.io, and the external `viz-bio-cell-mol` workflow;
+- reusable templates for model performance, distributions, clinical timelines, KM/forest, CNV/lollipop/signatures, heatmaps/oncoprints, genome tracks, Circos, UpSet, MAF figures, cohort flow, ML architecture, and biological mechanisms;
+- figure-set manifests and cross-figure consistency review;
+- true manuscript/slides/poster/web derivatives from the same scientific specification;
+- PowerPoint-oriented SVG + transparent PNG derivatives and an optional PPTX composition layer;
+- conservative caption/alt-text scaffolds and explicit journal-profile verification.
 
-The specialized biomedical/genomic adapters and reusable oncology/genetics/AI/clinical templates are the next layers; see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+See [`docs/TEMPLATES.md`](docs/TEMPLATES.md), [`docs/ORCHESTRATION.md`](docs/ORCHESTRATION.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Install for development
 
@@ -76,7 +76,13 @@ python -m pip install -e '.[dev,qc]'
 pytest
 ```
 
-The core intentionally keeps specialized backends external. R/Bioconductor tools, `pyGenomeTracks`, Draw.io, Blender, and similar tools are not silently installed.
+For optional native PowerPoint composition:
+
+```bash
+python -m pip install -e '.[pptx]'
+```
+
+The core intentionally keeps specialized backends external. R/Bioconductor tools, `pyGenomeTracks`, diagrams.net/Draw.io, Blender, and similar tools are not silently installed.
 
 ## CLI quick start
 
@@ -92,6 +98,18 @@ scifig audit results/fig1.pdf results/fig1.png \
   --geometry .scifig/figures/fig1/geometry.json \
   --palette .scifig/paper-palette.yaml \
   --contract .scifig/figures/fig1/contract.yaml
+
+scifig template init roc fig2a \
+  --out-dir .scifig/figures/fig2a \
+  --data data/fig2a.tsv \
+  --claim "The model discriminates the two classes"
+scifig render .scifig/figures/fig2a/render.yaml --execute
+
+scifig derive \
+  .scifig/figures/fig2a/contract.yaml \
+  .scifig/figures/fig2a/render.yaml \
+  --purpose slides --powerpoint \
+  --out-dir derivatives/fig2a-ppt
 ```
 
 See [`docs/CLI.md`](docs/CLI.md) for the complete workflow and [`docs/QC.md`](docs/QC.md) for the meaning and limitations of each automated gate.

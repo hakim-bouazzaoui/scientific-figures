@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install core, QC, and test dependencies
-        run: python -m pip install -e '.[dev,qc]'
+      - name: Install core, QC, PowerPoint, and test dependencies
+        run: python -m pip install -e '.[dev,qc,pptx]'
       - name: Compile Python sources
         run: python -m compileall -q src tests
       - name: Run tests

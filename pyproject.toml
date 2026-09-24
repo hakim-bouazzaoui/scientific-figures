@@ -25,6 +25,9 @@ qc = [
 circos = [
   "pycirclize>=1.9",
 ]
+pptx = [
+  "python-pptx>=1.0",
+]
 dev = [
   "build>=1.2",
   "pytest>=8",

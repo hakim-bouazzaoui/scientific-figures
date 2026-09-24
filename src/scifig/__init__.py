@@ -6,7 +6,9 @@ from .contract import (
     new_contract,
     validate_contract,
 )
+from .derivatives import derive_medium, derive_powerpoint_bundle
 from .export import finalize_figure
+from .figure_set import audit_figure_set, build_figure_set, load_figure_set
 from .layout import (
     add_panel_label,
     audit_alignment_manifest,
@@ -36,6 +38,7 @@ from .plots import (
 from .qc import audit_color_set, audit_outputs, audit_pdf, audit_raster
 from .registry import candidate_renderers, get_renderer, route_renderer
 from .style import FigureStyle, PALETTE, apply_publication_style, is_dark
+from .text_artifacts import build_text_artifacts
 
 __all__ = [
     "FigureStyle",
@@ -45,19 +48,25 @@ __all__ = [
     "audit_alignment_manifest",
     "audit_color_set",
     "audit_figure_manifest",
+    "audit_figure_set",
     "audit_outputs",
     "audit_palette_contracts",
     "audit_pdf",
     "audit_raster",
     "build_figure_manifest",
+    "build_figure_set",
+    "build_text_artifacts",
     "candidate_renderers",
     "canonical_contract_sha256",
     "canonical_palette_sha256",
+    "derive_medium",
+    "derive_powerpoint_bundle",
     "finalize_figure",
     "freeze_paper_palette",
     "get_renderer",
     "is_dark",
     "load_contract",
+    "load_figure_set",
     "load_paper_palette",
     "make_forest_plot",
     "make_grouped_bar",

@@ -20,6 +20,7 @@ def finalize_figure(
     bbox_inches: str | None = None,
     pad_inches: float = 0.05,
     facecolor: str = "white",
+    transparent: bool = False,
 ) -> list[Path]:
     """Export one figure to stable vector/raster targets.
 
@@ -55,6 +56,7 @@ def finalize_figure(
         kwargs: dict[str, object] = {
             "format": fmt,
             "facecolor": facecolor,
+            "transparent": transparent,
         }
         if bbox_inches is not None:
             kwargs["bbox_inches"] = bbox_inches

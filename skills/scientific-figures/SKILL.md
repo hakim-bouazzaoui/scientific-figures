@@ -9,7 +9,7 @@ description: >-
 
 # Scientific Figures
 
-This skill is platform-neutral. ChatGPT, Codex, Claude Code, Cursor, or another capable agent should operate on the same Figure Contracts, paper palette, manifests, and audit artifacts.
+This skill is platform-neutral. ChatGPT, Codex, Claude Code, Cursor, or another capable agent should operate on the same Figure Contracts, paper palette, manifests, audit artifacts, figure-set manifests, and derivative specifications.
 
 ## Core rule
 
@@ -26,14 +26,21 @@ A figure is a scientific communication artifact, not decoration. Preserve the su
    - multi-panel manuscript figure -> `references/multipanel.md`
    - domain/specialized renderer -> `references/domain-renderers.md`
    - third-party assets -> `docs/LICENSES_AND_ASSETS.md`
+   - reusable templates -> `docs/TEMPLATES.md`
+   - cross-figure/presentation orchestration -> `docs/ORCHESTRATION.md`
 5. Apply style precedence: scientific constraint -> current paper-palette snapshot when one is intentionally bound -> verified venue -> medium -> domain -> house -> documented exception.
 6. If a paper palette is used, treat `freeze` as a reproducible snapshot rather than permanent immutability. It may remain draft while iterating; before a reproducible final figure, snapshot it, bind its id/hash to affected contracts, and run the cross-figure audit. To evolve it later, thaw, edit, and snapshot again.
-7. Render the same scientific specification separately for manuscript/slides/poster/web; do not raster-resize one medium into another.
-8. For Matplotlib multi-panel figures, write a geometry manifest after final layout and declare comparable-panel alignment groups plus any intentional exemptions.
-9. Run `scifig audit` at review/final stage. The core checks raster sanity, PDF text/fonts/replacement glyphs, likely PDF text collisions, physical alignment, palette contrast/perceptual separation, and contract accessibility declarations. Visual deviations are warnings by default; use `--strict` only for an intentionally rigid final gate.
-10. At final stage, create a `scifig manifest`, run `scifig repro-check`, then package only a non-drifted figure.
+7. Prefer a reusable template when it accurately matches the scientific object. Use `scifig template list/show/init`; do not force the data into a template whose semantics do not fit.
+8. Render the same scientific specification separately for manuscript/slides/poster/web; do not raster-resize one medium into another. Use `scifig derive` for medium-specific contract/render-spec derivatives.
+9. For PowerPoint delivery, prefer the derivative SVG plus transparent PNG fallback from `scifig derive ... --purpose slides --powerpoint`. Treat an optional `.pptx` composition as a presentation artifact, not as the source of truth.
+10. For Matplotlib multi-panel figures, write a geometry manifest after final layout and declare comparable-panel alignment groups plus any intentional exemptions.
+11. Run `scifig audit` at review/final stage. The core checks raster sanity, PDF text/fonts/replacement glyphs, likely PDF text collisions, physical alignment, palette contrast/perceptual separation, and contract accessibility declarations. Visual deviations are warnings by default; use `--strict` only for an intentionally rigid final gate.
+12. When several figures belong to the same paper/presentation, create a `scifig set` manifest and audit cross-figure typography/palette consistency. Treat those consistency findings as advisory unless scientific/reproducibility integrity is affected.
+13. At final stage, create a `scifig manifest`, run `scifig repro-check`, then package only a non-drifted figure.
+14. Caption/alt-text generation is scaffolding only. Never infer or invent statistics, sample sizes, exclusions, or effects that are not present in the verified analysis/contract.
+15. Never mark a journal profile `verified` unless current official/user-provided guidance, source(s), access date, and explicit requirements are recorded.
 
-See `docs/CLI.md` and `docs/QC.md` for command details and gate limitations.
+See `docs/CLI.md`, `docs/QC.md`, and `docs/ORCHESTRATION.md` for command details and gate limitations.
 
 ## Renderer policy
 
@@ -46,7 +53,7 @@ Do not force all figures through one backend.
 - maftools: MAF-centric cancer genomics and associated analyses.
 - ComplexUpset: complex set intersections.
 - R forestplot: advanced table-integrated forest plots.
-- Draw.io-compatible vector workflow: editable mechanism/workflow schematics.
+- Draw.io-compatible vector workflow: editable mechanism/workflow/architecture sources.
 - `viz-bio-cell-mol`: specialized molecular/cellular 3D and animation.
 
 The registry is packaged with the Python project and mirrored at `assets/render_registry.json` for human inspection. Missing external dependencies are reported, not silently installed.
@@ -74,10 +81,11 @@ Never:
 - use a color scale inconsistent with the variable type;
 - imply statistical certainty not present in the data;
 - change recurring semantic colors across figures without a deliberate palette change;
-- claim a journal profile is verified unless current official/user-provided guidance was checked;
+- claim a journal profile is verified unless current official/user-provided guidance was checked and recorded;
 - treat third-party icons as license-free;
 - silently update reproducibility hashes after a drift finding;
-- treat automated QC as a substitute for final-size visual and scientific review.
+- treat automated QC as a substitute for final-size visual and scientific review;
+- treat a PowerPoint/slide derivative as permission to change scientific content silently.
 
 ## Project state
 
@@ -89,10 +97,16 @@ Canonical agent-independent state belongs under `.scifig/`:
   paper-palette.yaml
   paper-palette.yaml.lock.json
   datasets.json
+  figure-set.json
+  journals/<journal>.json
   figures/<figure_id>/contract.yaml
+  figures/<figure_id>/render.yaml
   figures/<figure_id>/geometry.json
   figures/<figure_id>/manifest.json
   figures/<figure_id>/audit.json
+  figures/<figure_id>/text-artifacts.json
 ```
+
+Derived manuscript/slide/poster/web files may live under a separate `derivatives/` or project-defined output directory, but should retain provenance back to the canonical contract/render spec.
 
 Do not make `.codex/`, `.claude/`, or another provider directory the canonical scientific record.

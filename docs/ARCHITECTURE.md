@@ -27,8 +27,22 @@ Python core       R tools     genome tools    vector / 3D
           |
      Rendered QC
           |
-    Export package
+  Per-figure manifest/package
+          |
+      Figure Set
+          |
+ Cross-figure consistency
+          |
+  +-------+---------+---------+---------+
+  |                 |         |         |
+manuscript        slides    poster     web
+                    |
+             SVG / transparent PNG
+                    |
+             optional PPTX artifact
 ```
+
+The Figure Contract and source data remain the scientific source of truth. Figure sets and medium-specific derivatives coordinate or re-present that information; they must not become hidden scientific transformation layers.
 
 ## Style layers
 
@@ -55,9 +69,10 @@ The profile is reimplemented here rather than importing upstream source because 
 - default outputs;
 - degree of style control;
 - license/integration boundary where relevant;
-- required QC hooks.
+- required QC hooks;
+- adapter identity/status when an executable or planning adapter is available.
 
-The registry will later gain input contracts, dependency probes, template identifiers, and version constraints.
+The registry is extensible: renderer-specific input contracts, version constraints, and new subtypes can be added without changing the provider-neutral Figure Contract architecture.
 
 ## Figure Contract
 
@@ -83,7 +98,7 @@ A paper-level palette is separate from a colormap:
 - palette: identity of recurring semantic entities (method, treatment, cohort, state);
 - colormap: mapping of an ordered numeric variable to color.
 
-A palette can move from `draft` to `frozen`. Final figure manifests should store its identifier and SHA-256 so silent color drift is detectable.
+A palette can move between editable `draft` state and a reproducible `frozen` snapshot. `frozen` does **not** mean immutable forever. Final figure manifests can store the palette identifier and canonical SHA-256 so silent color drift is detectable; a deliberate visual revision is made by thawing, editing, snapshotting again, and re-binding affected figures.
 
 ## Multi-panel composition
 
@@ -91,16 +106,65 @@ Panel planning uses inferential roles rather than equal dashboard tiles. Typical
 
 Comparable rendered plot areas should be audited in physical points. V1 uses 1.5 pt as a conservative default alignment tolerance, inspired by the rendered-geometry approach in `nature-skills`; this is a project QC default, not an official journal requirement.
 
-## Medium profiles
+## Figure sets and cross-figure orchestration
 
-The same figure specification may produce multiple medium-specific renders:
+A Figure Set is a lightweight manifest referencing canonical Figure Contracts and, when available, their rendered outputs. It supports paper- or presentation-level checks without duplicating the scientific record.
+
+Current cross-figure checks include:
+
+- duplicate/missing Figure Contracts as integrity errors;
+- paper-palette snapshot differences as advisory warnings;
+- rendered font-family differences as advisory warnings;
+- rendered median font-size differences among comparable figures as advisory warnings.
+
+The purpose is to detect accidental drift, not to force every figure to look identical. Deliberate differences remain allowed.
+
+## Medium profiles and derived media
+
+The same scientific specification may produce multiple medium-specific renders:
 
 - `manuscript`: physical journal width, compact but readable, vector master;
 - `slides`: 16:9 context, larger type, reduced simultaneous information, transparent SVG/PNG where useful;
 - `poster`: longer viewing distance, much larger type and simplified labels;
 - `web`: responsive or fixed web asset, usually SVG/PNG.
 
+A derivative records provenance back to the source contract/render spec. Medium derivation may change canvas, typography, density, legend placement, transparency, or export format. It must not silently change source data, exclusions, transformations, statistical analysis, or the scientific claim.
+
+For core Matplotlib templates, V1 applies the derivative canvas, medium font sizing, and transparency at render time. It does not resize an already-rendered manuscript image.
+
 Never use DPI as a substitute for correct physical design.
+
+## PowerPoint delivery
+
+PowerPoint-oriented derivatives are generated from the same slide render specification:
+
+- SVG for scalable/editable use when supported by the presentation software;
+- transparent PNG as a robust fallback.
+
+An optional `python-pptx` layer can compose PNG/JPEG assets into a `.pptx`. The `.pptx` is an output artifact, not the scientific source of truth; reproducibility should still trace back to the Figure Contract, render spec, data, and renderer.
+
+## Caption and alt-text artifacts
+
+Caption and alt-text generation is intentionally conservative. It may summarize the contract claim and panel purposes, but it must not invent:
+
+- sample sizes;
+- exclusions;
+- p-values;
+- confidence intervals;
+- statistical methods;
+- biological mechanisms or effects absent from the verified analysis.
+
+Generated text remains a draft until scientific details are completed from the verified analysis.
+
+## Journal profiles
+
+Journal profiles distinguish `estimated` from `verified` requirements. A profile may only become `verified` when it records:
+
+- at least one current official/user-provided source;
+- an explicit access date;
+- explicit requirements extracted from that source.
+
+Remembered conventions or generic journal expectations must not be silently promoted to verified requirements.
 
 ## QC stages
 
@@ -122,14 +186,17 @@ Draft plus:
 - colorbar spacing;
 - semantic color consistency;
 - contrast and color-blind/redundant encoding review;
-- panel-by-panel visual inspection at final size.
+- panel-by-panel visual inspection at final size;
+- optional figure-set consistency review.
+
+Visual/style findings are advisory by default. Use strict mode only when a deliberately rigid final reproduction gate is desired.
 
 ### Final
 
 Review plus:
 
 - journal requirements verified or explicitly marked unverified;
-- frozen palette;
+- reproducible paper-palette snapshot where a paper palette is used;
 - data/code/output hashes;
 - external asset attribution/license manifest;
 - environment/version record;
