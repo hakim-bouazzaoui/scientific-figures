@@ -38,6 +38,9 @@ def _binary(value: str) -> int:
 
 
 def _save(fig, output: str | Path, dpi: int) -> list[str]:
+    # Keep labels and legends inside the declared physical canvas without
+    # changing its dimensions (unlike bbox_inches="tight").
+    fig.tight_layout(pad=0.8)
     return [str(path) for path in finalize_figure(fig, output, dpi=dpi, close=True)]
 
 
