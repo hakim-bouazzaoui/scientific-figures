@@ -16,7 +16,7 @@ def test_registry_mirror_matches_packaged_resource() -> None:
 
 
 def test_schema_mirrors_match_packaged_resources() -> None:
-    for name in ("figure-contract.schema.json", "paper-palette.schema.json", "figure-manifest.schema.json"):
+    for name in ("figure-contract.schema.json", "paper-palette.schema.json", "figure-manifest.schema.json", "render-spec.schema.json"):
         disk = json.loads((ROOT / "schemas" / name).read_text(encoding="utf-8"))
         assert disk == resource_json(name)
 
