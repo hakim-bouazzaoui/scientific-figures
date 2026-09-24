@@ -8,6 +8,13 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
+from .adapters import execute_adapter_plan, plan_adapter, write_adapter_plan
+from .assets import (
+    audit_asset_manifest,
+    load_asset_manifest,
+    register_bioicon,
+    search_bioicons,
+)
 from .contract import (
     ContractValidationError,
     contract_warnings,
@@ -31,14 +38,9 @@ from .palette import (
     load_paper_palette,
     thaw_paper_palette,
 )
-from .qc import (
-    audit_accessibility_contract,
-    audit_color_set,
-    audit_outputs,
-    findings_summary,
-    write_audit_report,
-)
+from .qc import audit_accessibility_contract, audit_color_set, audit_outputs, findings_summary, write_audit_report
 from .registry import route_renderer
+from .render_spec import RenderSpecValidationError, load_render_spec
 
 
 def _json_print(payload: Any) -> None:
@@ -72,7 +74,8 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     except (ContractValidationError, ValueError, TypeError) as exc:
         _json_print({"valid": False, "error": str(exc)})
         return 2
-    _json_print({"valid": True, "figure_id": contract["figure_id"], "warnings": contract_warnings(contract)})
+    warnings = contract_warnings(contract)
+    _json_print({"valid": True, "figure_id": contract["figure_id"], "warnings": warnings})
     return 0
 
 
@@ -82,7 +85,8 @@ def _cmd_route(args: argparse.Namespace) -> int:
     figure_type = args.figure_type or renderer.get("figure_type")
     if not figure_type:
         raise ValueError("figure type is required, either positionally or in contract.renderer.figure_type")
-    result = route_renderer(figure_type, preferred=args.preferred or renderer.get("preferred"))
+    preferred = args.preferred or renderer.get("preferred")
+    result = route_renderer(figure_type, preferred=preferred)
     if contract is not None and args.write_back:
         contract["renderer"]["selected"] = result["selected"]["id"]
         contract["renderer"]["selection_reason"] = result["selection_reason"]
@@ -212,6 +216,59 @@ def _cmd_package(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_render(args: argparse.Namespace) -> int:
+    spec = load_render_spec(args.spec)
+    if args.contract:
+        contract = load_contract(args.contract)
+        selected = (contract.get("renderer") or {}).get("selected")
+        if selected and selected != spec["renderer_id"] and not args.allow_renderer_override:
+            raise ValueError(
+                f"render spec renderer {spec['renderer_id']!r} differs from contract-selected renderer {selected!r}; "
+                "use --allow-renderer-override only for a deliberate exception"
+            )
+    out_dir = Path(args.out_dir) if args.out_dir else Path(".scifig") / "render-plans" / Path(args.spec).stem
+    plan = plan_adapter(spec, out_dir)
+    plan_path = Path(args.plan_out) if args.plan_out else out_dir / "adapter-plan.json"
+    write_adapter_plan(plan, plan_path)
+    result: dict[str, Any] = {"plan": str(plan_path), **plan}
+    if args.execute:
+        result = execute_adapter_plan(plan, cwd=args.cwd, timeout=args.timeout)
+        result["plan"] = str(plan_path)
+    _json_print(result)
+    return 0
+
+
+def _cmd_asset_bioicon_register(args: argparse.Namespace) -> int:
+    record = register_bioicon(
+        args.manifest,
+        icon_id=args.id,
+        name=args.name,
+        author=args.author,
+        license_id=args.license,
+        source=args.source,
+        local_file=args.file,
+        modified=args.modified,
+        modification_note=args.modification_note,
+        used_in=args.used_in or [],
+        tags=args.tag or [],
+    )
+    _json_print({"manifest": str(args.manifest), "asset": record})
+    return 0
+
+
+def _cmd_asset_bioicon_search(args: argparse.Namespace) -> int:
+    payload = load_asset_manifest(args.manifest)
+    _json_print({"matches": search_bioicons(payload, args.query)})
+    return 0
+
+
+def _cmd_asset_audit(args: argparse.Namespace) -> int:
+    payload = load_asset_manifest(args.manifest)
+    findings = audit_asset_manifest(payload)
+    _json_print({"manifest": str(args.manifest), "findings": findings})
+    return _exit_for_findings(findings)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="scifig", description="Scientific figure contracts, routing, QC, and reproducibility")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -280,6 +337,40 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--min-delta-e", type=float, default=12.0)
     audit.set_defaults(func=_cmd_audit)
 
+    render = sub.add_parser("render", help="plan or explicitly execute a specialized renderer adapter")
+    render.add_argument("spec", help="YAML/JSON render spec")
+    render.add_argument("--contract")
+    render.add_argument("--out-dir")
+    render.add_argument("--plan-out")
+    render.add_argument("--execute", action="store_true", help="execute the generated command; never installs dependencies")
+    render.add_argument("--allow-renderer-override", action="store_true")
+    render.add_argument("--cwd")
+    render.add_argument("--timeout", type=int)
+    render.set_defaults(func=_cmd_render)
+
+    assets = sub.add_parser("assets", help="traceable third-party asset operations")
+    assets_sub = assets.add_subparsers(dest="assets_command", required=True)
+    bio_register = assets_sub.add_parser("bioicon-register", help="register one Bioicons asset with per-icon license metadata")
+    bio_register.add_argument("--manifest", default=".scifig/assets/bioicons.json")
+    bio_register.add_argument("--id", required=True)
+    bio_register.add_argument("--name", required=True)
+    bio_register.add_argument("--author", required=True)
+    bio_register.add_argument("--license", required=True)
+    bio_register.add_argument("--source", required=True)
+    bio_register.add_argument("--file")
+    bio_register.add_argument("--modified", action="store_true")
+    bio_register.add_argument("--modification-note")
+    bio_register.add_argument("--used-in", action="append", default=[])
+    bio_register.add_argument("--tag", action="append", default=[])
+    bio_register.set_defaults(func=_cmd_asset_bioicon_register)
+    bio_search = assets_sub.add_parser("bioicon-search", help="search the local Bioicons provenance index")
+    bio_search.add_argument("query")
+    bio_search.add_argument("--manifest", default=".scifig/assets/bioicons.json")
+    bio_search.set_defaults(func=_cmd_asset_bioicon_search)
+    asset_audit = assets_sub.add_parser("audit", help="audit asset provenance/license metadata")
+    asset_audit.add_argument("--manifest", default=".scifig/assets/bioicons.json")
+    asset_audit.set_defaults(func=_cmd_asset_audit)
+
     manifest = sub.add_parser("manifest", help="write a reproducibility manifest")
     manifest.add_argument("contract")
     manifest.add_argument("--renderer", required=True)
@@ -313,7 +404,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
-    except (KeyError, ValueError, TypeError, RuntimeError, ContractValidationError) as exc:
+    except (KeyError, ValueError, TypeError, RuntimeError, ContractValidationError, RenderSpecValidationError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
