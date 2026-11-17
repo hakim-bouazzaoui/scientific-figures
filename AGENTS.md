@@ -76,6 +76,12 @@ Examples:
 
 Do not install external packages silently. Report missing dependencies and preserve a reproducible command/environment plan.
 
+### Optional scientific presentations
+
+Manimble is an external macOS/Manim Slides editor, not a general-purpose statistical plotting backend. Prefer it when animation or a Python-based editable deck materially improves scientific communication. `scifig render` only plans a deck handoff or converts an already-packaged `.manimble` via the optional `manimbler` CLI. Never claim that a PowerPoint export preserves native animations or fully editable plots. Review every build and retain its original Python deck.
+
+Consult `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md` for routing, export limitations, and provenance.
+
 ## 7. Assets and licenses
 
 Read `docs/LICENSES_AND_ASSETS.md` before importing third-party visual assets.

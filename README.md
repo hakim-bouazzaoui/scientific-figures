@@ -69,6 +69,15 @@ The repository now provides the complete V1.0–V1.3 stack:
 
 See [`docs/TEMPLATES.md`](docs/TEMPLATES.md), [`docs/ORCHESTRATION.md`](docs/ORCHESTRATION.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Optional Manimble and BioCartoon resources
+
+Two external resources extend the toolkit without replacing its canonical Figure Contracts or existing renderers:
+
+- **[Manimble](https://pachterlab.github.io/Manimble/)**: macOS 13+ graphical editor for Python/Manim Slides decks, scientific animations, and presentations. `scifig render` generates a reproducible deck handoff or plans conversion of an existing `.manimble` package with `manimbler`. Native PowerPoint/Keynote export happens in the app, not in the package-conversion CLI.
+- **[BioCartoon](https://biocartoon.com/)**: searchable catalogue and illustration editor for biomedical SVG/PNG assets. Search and inspect icon metadata with the separate `biocartoon` CLI/MCP, then use `scifig assets biocartoon-register` to record selected local assets, their individual credits/licenses and SHA-256 hashes.
+
+These tools are **not automatically installed**. Avoid bulk vendoring artworks; retain their original per-icon licenses. See [the integration guide](docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md) for commands, platform limits, scientific QC, and source references.
+
 ## Install for development
 
 ```bash

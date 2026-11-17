@@ -1,0 +1,97 @@
+"""Plan Manimble decks and convert existing portable .manimble packages.
+
+Authoring/editing is deliberately a macOS GUI handoff. The platform-independent
+manimbler CLI can convert *packaged* decks, but cannot author slides or export
+PowerPoint/Keynote itself.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from .base import adapter_plan
+
+
+def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
+    inputs = spec.get("inputs") or {}
+    options = spec.get("options") or {}
+    deck = inputs.get("deck")
+    package = inputs.get("package")
+    if bool(deck) == bool(package):
+        raise ValueError("Manimble requires exactly one of inputs.deck (editor handoff) or inputs.package (.manimble conversion)")
+
+    output = str(spec["output"]["path"])
+    fmt = Path(output).suffix.lower().lstrip(".")
+    command: list[str] | None = None
+    dependencies: list[dict[str, str]] = []
+    mode = "edit-in-macos-app"
+    if package:
+        if Path(str(package)).suffix.lower() != ".manimble":
+            raise ValueError("inputs.package must point to an existing or planned .manimble archive")
+        if fmt not in {"mp4", "pdf", "html"}:
+            raise ValueError("manimbler converts portable packages to .mp4, .pdf or .html only; use the macOS app for PPTX/Keynote")
+        mode = "convert-package"
+        command = ["manimbler", "--convert", str(package), "--to", fmt, "--output", output]
+        if options.get("slides") is not None:
+            command.extend(["--slides", str(options["slides"])])
+        if fmt == "mp4":
+            if "hold" in options:
+                hold = options["hold"]
+                if isinstance(hold, bool) or not isinstance(hold, (int, float)) or hold < 0:
+                    raise ValueError("options.hold must be a non-negative number of seconds")
+                command.extend(["--hold", str(hold)])
+            if "fps" in options:
+                fps = options["fps"]
+                if isinstance(fps, bool) or not isinstance(fps, int) or fps < 1:
+                    raise ValueError("options.fps must be a positive integer")
+                command.extend(["--fps", str(fps)])
+        if options.get("force", False):
+            command.append("--force")
+        dependencies = [{"kind": "executable", "name": "manimbler"}]
+        if fmt == "mp4":
+            dependencies.append({"kind": "executable", "name": "ffmpeg"})
+
+    root = Path(out_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    handoff_path = root / "manimble-handoff.yaml"
+    handoff = {
+        "schema_version": 1,
+        "upstream": "https://github.com/pachterlab/Manimble",
+        "documentation": "https://pachterlab.github.io/Manimble/",
+        "mode": mode,
+        "scientific_goal": options.get("scientific_goal"),
+        "figure_type": spec["figure_type"],
+        "inputs": inputs,
+        "output": spec["output"],
+        "notes": spec.get("notes", []),
+        "rules": [
+            "Keep Figure Contracts, scientific data, exclusions, transformations and statistics canonical in scientific-figures.",
+            "Keep the editable Manim/Manim Slides Python deck and order.txt; do not use exported slides as the canonical source.",
+            "The Manimble desktop editor requires macOS 13+; always Save to Original before leaving the working copy.",
+            "When using BioCartoon icons, preserve original per-asset licenses, credits and local file hashes.",
+            "Run visual and scientific review for every rendered slide/build; separately check final PowerPoint and video exports.",
+            "Do not assume PowerPoint/Keynote exports preserve animations or fully editable graphics.",
+            "Never silently install Manimble, Manim, ffmpeg, BioCartoon or other external tools.",
+        ],
+    }
+    handoff_path.write_text(yaml.safe_dump(handoff, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    notes = [
+        "Manimble is an optional external presentation editor; this adapter does not author or launch the GUI.",
+        "Use the GUI to edit a Python deck, package it to .manimble, or export PPTX/Keynote.",
+    ]
+    if package:
+        notes.append("The command converts an already packaged deck; PDF/HTML additionally need Manim Slides installed.")
+    else:
+        notes.append("Open the deck in Manimble on macOS 13+ and export from the application after visual review.")
+    return adapter_plan(
+        renderer_id="manimble",
+        figure_type=str(spec["figure_type"]),
+        output_path=output,
+        command=command,
+        generated_files=[handoff_path],
+        dependencies=dependencies,
+        notes=notes,
+    )

@@ -58,6 +58,14 @@ Do not force all figures through one backend.
 
 The registry is packaged with the Python project and mirrored at `assets/render_registry.json` for human inspection. Missing external dependencies are reported, not silently installed.
 
+## Optional external presentation and icon resources
+
+- Manimble: use the `manimble` route for animated scientific presentations and a reproducible handoff to the macOS Python/Manim Slides editor; the optional `manimbler` CLI converts existing `.manimble` packages to MP4/PDF/HTML, **not** PowerPoint.
+- BioCartoon: an **asset provider**, not a plotting renderer. Select science-appropriate icons through its separate CLI/MCP or editor; inspect each candidate; save `biocartoon get <id> --json` and the selected SVG/PNG; register its per-asset attribution/license/source/hash using `scifig assets biocartoon-register`.
+- Never install external tools silently, claim that all BioCartoon artwork is BSD/CC0, or alter figures' original scientific evidence for a more attractive slide.
+
+Full researched workflow and license distinctions: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`.
+
 ## Paper palette policy
 
 House palette, paper palette, and numeric colormap are different concepts.

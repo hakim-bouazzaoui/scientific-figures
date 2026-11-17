@@ -103,6 +103,12 @@ scifig journal verify .scifig/journals/nature-genetics.json \
 
 The repository never self-promotes an estimated journal profile to verified status based on remembered or inferred requirements.
 
+## Optional animated decks and scientific illustration assets
+
+For presentations where motion explains results or biological processes, optionally hand off the slide narrative and validated scientific assets to [Manimble](EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md). Keep the source data/Figure Contract in `scientific-figures`, the editable Python/Manim Slides deck in its project, and exported PDF/PPTX/MP4 as derivatives. Do not confuse `manimbler` package conversion (MP4/PDF/HTML) with the graphical app's PowerPoint/Keynote export. Manimble PowerPoint export preserves ordinary editable text selectively, not native animation and every graphical element.
+
+Use BioCartoon artwork only after checking the individual icon and registering provenance and license, whether the asset was inserted in Manimble, Draw.io, BioCartoon's editor, or a different renderer.
+
 ## Design rule
 
 Orchestration must not become a hidden transformation layer. A manuscript figure, slide derivative, web derivative, and PowerPoint derivative may change canvas, typography, density, legend placement, or transparency, but any scientific transformation must remain explicit in the Figure Contract/data pipeline.

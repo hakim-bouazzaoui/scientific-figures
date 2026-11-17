@@ -13,6 +13,7 @@ from .assets import (
     audit_asset_manifest,
     load_asset_manifest,
     register_bioicon,
+    register_biocartoon_asset,
     search_bioicons,
 )
 from .contract import (
@@ -256,6 +257,19 @@ def _cmd_asset_bioicon_register(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_asset_biocartoon_register(args: argparse.Namespace) -> int:
+    record = register_biocartoon_asset(
+        args.manifest,
+        metadata_path=args.metadata,
+        local_file=args.file,
+        modified=args.modified,
+        modification_note=args.modification_note,
+        used_in=args.used_in or [],
+    )
+    _json_print({"manifest": str(args.manifest), "asset": record})
+    return 0
+
+
 def _cmd_asset_bioicon_search(args: argparse.Namespace) -> int:
     payload = load_asset_manifest(args.manifest)
     _json_print({"matches": search_bioicons(payload, args.query)})
@@ -367,6 +381,18 @@ def build_parser() -> argparse.ArgumentParser:
     bio_search.add_argument("query")
     bio_search.add_argument("--manifest", default=".scifig/assets/bioicons.json")
     bio_search.set_defaults(func=_cmd_asset_bioicon_search)
+    bc_register = assets_sub.add_parser("biocartoon-register", help="register a BioCartoon icon from saved 'biocartoon get ID --json' metadata")
+    bc_register.add_argument("--manifest", default=".scifig/assets/biocartoon.json")
+    bc_register.add_argument("--metadata", required=True)
+    bc_register.add_argument("--file", required=True)
+    bc_register.add_argument("--modified", action="store_true")
+    bc_register.add_argument("--modification-note")
+    bc_register.add_argument("--used-in", action="append", default=[])
+    bc_register.set_defaults(func=_cmd_asset_biocartoon_register)
+    bc_search = assets_sub.add_parser("biocartoon-search", help="search locally registered BioCartoon icon metadata")
+    bc_search.add_argument("query")
+    bc_search.add_argument("--manifest", default=".scifig/assets/biocartoon.json")
+    bc_search.set_defaults(func=_cmd_asset_bioicon_search)
     asset_audit = assets_sub.add_parser("audit", help="audit asset provenance/license metadata")
     asset_audit.add_argument("--manifest", default=".scifig/assets/bioicons.json")
     asset_audit.set_defaults(func=_cmd_asset_audit)
