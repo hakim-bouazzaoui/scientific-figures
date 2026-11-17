@@ -98,6 +98,8 @@ Bioicons must be handled per icon: preserve author, license, source, and modific
 
 GPL tools such as pyGenomeTracks and forestplot are external dependencies; do not copy their source into this repository.
 
+For **agent-independent BioCartoon discovery**, the upstream command `biocartoon search "term" --icons --no-sql --json` is the authoritative catalog search; `scifig assets biocartoon-search` searches only the local manifest. Inspect candidates, then use `scifig assets biocartoon-acquire ID --used-in FIGURE` to explicitly run `get` + format-correct `fetch` and record attribution/hashes (or do those stages separately). No dependency installation or downloads without an explicit command. `biocartoon mcp` is an optional stdio alternative for compatible agents. Manimble's BioCartoon picker already calls the same external CLI; the editor-specific `biocartoon app` subcommand belongs only to the graphical editor build. Do not conflate `manimbler` package conversion with authoring the Python slides.
+
 ## 8. Exports
 
 For manuscript figures, prefer editable/vector masters (`PDF`, `SVG`) plus a review raster. Use raster-only output when the scientific data are inherently raster/image-based or the target requires it.

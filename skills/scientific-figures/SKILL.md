@@ -64,6 +64,8 @@ The registry is packaged with the Python project and mirrored at `assets/render_
 - BioCartoon: an **asset provider**, not a plotting renderer. Select science-appropriate icons through its separate CLI/MCP or editor; inspect each candidate; save `biocartoon get <id> --json` and the selected SVG/PNG; register its per-asset attribution/license/source/hash using `scifig assets biocartoon-register`.
 - Never install external tools silently, claim that all BioCartoon artwork is BSD/CC0, or alter figures' original scientific evidence for a more attractive slide.
 
+For independent agent operation, **call the upstream `biocartoon search ... --icons --no-sql --json`** rather than treating `scifig assets biocartoon-search` (which only reads an already-registered local manifest) as a catalog search. After visual and license review, `scifig assets biocartoon-acquire ID --used-in FIG_ID` explicitly runs upstream `get`/`fetch` and registers the asset. The optional `biocartoon mcp` serves the same catalog over stdio; the desktop editor's own `biocartoon app` command is a **different, editor-only build**. Manimble uses BioCartoon's CLI internally (minimum picker CLI version 0.4.3 at review), not a distinct catalog. Keep third-party tools optional and do not assume ChatGPT or other agents always have terminal access.
+
 Full researched workflow and license distinctions: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`.
 
 ### Biological illustration selection: prefer existing assets

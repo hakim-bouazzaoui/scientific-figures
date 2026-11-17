@@ -129,6 +129,38 @@ The **editor build** of BioCartoon's MCP server extends the standalone catalog t
 
 BioCartoon's desktop/web editor provides composition, SVG/vector where possible, PNG/PDF/PPTX export, and editable `.biocartoon` projects. Preserve that editable project when it is the asset/figure source; the website and graphical editor are not part of the `scifig` Python dependencies.
 
+## CLI-first, agent-neutral orchestration (ChatGPT, Codex, Hermes, others)
+
+**The upstream BioCartoon executable is the shared interface**. Our toolkit should not duplicate its search engine or ship the catalog. Install it once *in the execution environment of each agent*; the same commands work from any terminal-capable agent:
+
+```bash
+uv tool install "biocartoon>=0.4.3"  # or pipx install biocartoon; explicit one-time setup
+biocartoon --version --json
+biocartoon sync                       # optional refresh of cached catalog
+biocartoon search "mitochondrion" --icons --no-sql --limit 12 --json
+biocartoon search "T cell" --icons --no-sql --file-type svg --json
+biocartoon get ID_FROM_RESULTS --json
+# After visually inspecting a candidate and checking its license:
+scifig assets biocartoon-acquire ID_FROM_RESULTS --used-in fig3
+scifig assets audit --manifest .scifig/assets/biocartoon.json
+```
+
+`biocartoon search --json` returns an object with an `icons` array. `biocartoon get ID --json` returns one icon's complete metadata; `biocartoon fetch ID --svg|--png --out FILE --json` downloads it. Our **optional** `biocartoon-acquire` command combines `get`, format-aware `fetch`, saved original JSON and manifest registration for *one selected catalog ID*. The default chooses SVG when published and PNG otherwise; `--format png` is an explicit raster fallback; `--force` is required to replace an existing download. `--out-dir`, `--manifest`, `--exe`, `SCIFIG_BIOCARTOON_BIN` and `MANIMBLE_BIOCARTOON` allow external execution setups. No download happens merely by importing `scifig`, and no catalog is bulk-downloaded. `scifig assets biocartoon-search` searches **the local provenance manifest only**, not the upstream catalog; use `biocartoon search` for discovery.
+
+`biocartoon mcp` exposes the same catalog to MCP-compatible clients by stdin/stdout. The upstream README documents `claude mcp add biocartoon -- biocartoon mcp`; Codex, Hermes or another host can register the same executable as an MCP **stdio server if that host supports it**. Because the plain CLI is sufficient, MCP is optional, not a required layer. A ChatGPT conversation without an execution environment or a connected tool cannot invoke a user's local binary merely by describing it.
+
+The **BioCartoon desktop-editor build** extends the catalog executable with `biocartoon app <cmd> [JSON]` for a running local editor, and adds templates to search. Examples from upstream: `biocartoon app state`, `biocartoon app insert_asset '{"asset":"BA001506","x":200,"width":300}'`, `biocartoon app render '{"path":"slide.png"}'`. The editor's `app` commands and live-canvas MCP tools **are not available** in the standalone pipx/PyPI catalog-only executable. Keep `.biocartoon` projects editable when that route is used; canvas units are editor pixels, not Manim world coordinates.
+
+### How Manimble and BioCartoon share the same CLI
+
+Manimble's Swift implementation **calls the BioCartoon executable directly** for `search --icons --no-sql --json`, `get`-equivalent metadata, `fetch ... --png/--svg`, taxonomy/facets and offline caching. At the reviewed revision, the integrated picker requires **BioCartoon CLI ≥0.4.3**, and looks at `MANIMBLE_BIOCARTOON`, its own Python environment, an installed BioCartoon desktop app and ordinary PATH locations. The Manimble Python requirements currently pin `biocartoon==0.4.3` for its own environment; do not silently override its dependency choices.
+
+The picker downloads PNG previews and, when an SVG exists, asks the Manimble engine's `svg_icon` operation to prepare/test a usable Manim vector against the PNG. It **falls back to PNG if the visual match fails**, rather than pretending any SVG is automatically editably importable. For icons it imports, Manimble embeds catalog metadata/credit into PNG metadata or a Base64-encoded `biocartoon64:` SVG comment. Preserve that source metadata as well as our independent `scifig` manifest, especially when adapting the asset.
+
+Manimble is also **agent neutral at the source level**. The macOS editor opens a deck working copy at `$MANIMBLE_DECK`, and agents edit Python `Slide` classes and `order.txt` while Manimble watches and renders. `$MANIMBLE_ORIGINAL_DECK` is **not** the directory to edit while the app is open. Its built-in terminal offers Codex/Claude/Gemini and arbitrary custom commands; an agent such as Hermes may use the latter when locally executable. The source deck is saved to its original location by the user in Manimble. Outside the GUI, a terminal agent may write an ordinary Manim Slides Python deck, but `manimbler` **does not author it**: it only inspects/extracts/converts already-built `.manimble` packages. The Python JSON-lines engine (`python -m manimble.rpc`) is a separate advanced front-end protocol, not a substitute for a stable general-purpose `manimbler create` CLI.
+
+Suggested routing: ordinary biological figures → BioCartoon CLI + vector composition + `scifig` QC; editable BioCartoon canvas compositions → desktop editor's `app` CLI/MCP; animated slides → BioCartoon assets + Manimble Python slide deck, macOS editor where available, `manimbler` package conversion when required. Avoid installing the graphical application solely to search for icons.
+
 ## Licensing and credit: per asset, not per catalogue
 
 - Manimble's **code** is BSD-2-Clause. The BioCartoon **catalogue/CLI** is BSD-2-Clause; its **graphical app** is AGPL-3.0-or-later.

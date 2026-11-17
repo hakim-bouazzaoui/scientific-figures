@@ -175,6 +175,9 @@ scifig render presentations/manimble-package.yaml --execute
 biocartoon search mitochondria --icons --json
 biocartoon get BA001505 --json > asset.json
 # Download an SVG *only if get confirms SVG support*; otherwise choose PNG.
+# After visual inspection and per-asset license review, automatic fetch + provenance:
+scifig assets biocartoon-acquire BA001505 --used-in fig2
+# Or use upstream fetch and the separate register command:
 biocartoon fetch BA001505 --out assets/selected.svg
 scifig assets biocartoon-register --metadata asset.json --file assets/selected.svg --used-in fig2
 scifig assets biocartoon-search mitochondria

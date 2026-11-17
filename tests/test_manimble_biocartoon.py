@@ -109,3 +109,86 @@ def test_biocartoon_modification_requires_note(tmp_path: Path):
     }), encoding="utf-8")
     with pytest.raises(ValueError, match="modification_note"):
         register_biocartoon_asset(tmp_path / "assets.json", metadata_path=metadata, local_file=icon, modified=True)
+
+
+def test_biocartoon_cli_acquire_svg_and_preserve_metadata(tmp_path: Path, monkeypatch):
+    """The bridge consumes upstream get/fetch JSON; it neither searches nor installs."""
+    from types import SimpleNamespace
+
+    from scifig.biocartoon_cli import acquire_biocartoon_asset
+
+    calls = []
+    metadata = {
+        "id": "BA001505", "title": "Neuron", "author": "Example Artist",
+        "source": "bioart", "source_name": "NIAID NIH BioArt",
+        "license": "PD", "credit": "Example Artist, PD",
+        "url": "https://example.org/neuron.png",
+        "svg_url": "https://example.org/neuron.svg",
+    }
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        assert argv[0] == "biocartoon"
+        assert kwargs["check"] and kwargs["capture_output"]
+        if argv[1] == "get":
+            assert argv[2:] == ["BA001505", "--json"]
+            return SimpleNamespace(stdout=json.dumps(metadata))
+        assert argv[1] == "fetch"
+        assert "--svg" in argv
+        target = Path(argv[argv.index("--out") + 1])
+        target.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+        return SimpleNamespace(stdout=json.dumps({"format": "svg", "path": str(target)}))
+
+    monkeypatch.setattr("scifig.biocartoon_cli.shutil.which", lambda exe: "/fake/biocartoon")
+    monkeypatch.setattr("scifig.biocartoon_cli.subprocess.run", fake_run)
+    result = acquire_biocartoon_asset(
+        "BA001505", out_dir=tmp_path / "assets",
+        manifest_path=tmp_path / "manifest.json", used_in=["fig3"]
+    )
+    assert Path(result["asset_file"]).suffix == ".svg"
+    assert Path(result["metadata_file"]).exists()
+    assert len(calls) == 2
+    assert result["asset"]["credit"] == "Example Artist, PD"
+    assert result["asset"]["used_in"] == ["fig3"]
+    assert audit_asset_manifest(load_asset_manifest(tmp_path / "manifest.json")) == []
+    with pytest.raises(ValueError, match="already exists"):
+        acquire_biocartoon_asset(
+            "BA001505", out_dir=tmp_path / "assets",
+            manifest_path=tmp_path / "manifest.json"
+        )
+
+
+def test_biocartoon_cli_acquire_png_fallback(tmp_path: Path, monkeypatch):
+    from types import SimpleNamespace
+    from scifig.biocartoon_cli import acquire_biocartoon_asset
+
+    metadata = {
+        "id": "SV123", "title": "Cell", "author": "Example Artist",
+        "source": "servier", "license": "CC-BY-4.0", "credit": "Example Artist",
+        "url": "https://example.org/cell.png",
+    }
+
+    def fake_run(argv, **kwargs):
+        if argv[1] == "get":
+            return SimpleNamespace(stdout=json.dumps(metadata))
+        assert "--png" in argv and "--svg" not in argv
+        f = Path(argv[argv.index("--out") + 1])
+        f.write_bytes(b"\x89PNG\r\n\x1a\n" + b"placeholder")
+        return SimpleNamespace(stdout=json.dumps({"format": "png", "path": str(f)}))
+
+    monkeypatch.setattr("scifig.biocartoon_cli.shutil.which", lambda exe: "/fake/biocartoon")
+    monkeypatch.setattr("scifig.biocartoon_cli.subprocess.run", fake_run)
+    kwargs = {"out_dir": tmp_path / "assets", "manifest_path": tmp_path / "manifest.json"}
+    with pytest.raises(ValueError, match="does not publish an SVG"):
+        acquire_biocartoon_asset("SV123", file_type="svg", **kwargs)
+    result = acquire_biocartoon_asset("SV123", **kwargs)
+    assert result["asset_file"].endswith(".png")
+    assert result["asset"]["source_collection"] == "servier"
+
+
+def test_biocartoon_cli_requires_explicit_executable(tmp_path: Path, monkeypatch):
+    from scifig.biocartoon_cli import acquire_biocartoon_asset
+
+    monkeypatch.setattr("scifig.biocartoon_cli.shutil.which", lambda exe: None)
+    with pytest.raises(RuntimeError, match="unavailable"):
+        acquire_biocartoon_asset("BA001505", out_dir=tmp_path)
