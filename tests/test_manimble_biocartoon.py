@@ -97,6 +97,7 @@ def test_biocartoon_metadata_registration_and_credit(tmp_path: Path):
     # Re-registration replaces the same icon rather than duplicating it.
     register_biocartoon_asset(manifest, metadata_path=metadata, local_file=icon, used_in=["fig3"])
     assert len(load_asset_manifest(manifest)["assets"]) == 1
+    assert set(load_asset_manifest(manifest)["assets"][0]["used_in"]) == {"fig2", "fig3"}
 
 
 def test_biocartoon_modification_requires_note(tmp_path: Path):
@@ -151,11 +152,13 @@ def test_biocartoon_cli_acquire_svg_and_preserve_metadata(tmp_path: Path, monkey
     assert result["asset"]["credit"] == "Example Artist, PD"
     assert result["asset"]["used_in"] == ["fig3"]
     assert audit_asset_manifest(load_asset_manifest(tmp_path / "manifest.json")) == []
-    with pytest.raises(ValueError, match="already exists"):
-        acquire_biocartoon_asset(
-            "BA001505", out_dir=tmp_path / "assets",
-            manifest_path=tmp_path / "manifest.json"
-        )
+    reused = acquire_biocartoon_asset(
+        "BA001505", out_dir=tmp_path / "assets",
+        manifest_path=tmp_path / "manifest.json", used_in=["fig4"]
+    )
+    assert reused["reused"] is True
+    assert len(calls) == 2  # the second use is strictly offline
+    assert set(reused["asset"]["used_in"]) == {"fig3", "fig4"}
 
 
 def test_biocartoon_cli_acquire_png_fallback(tmp_path: Path, monkeypatch):

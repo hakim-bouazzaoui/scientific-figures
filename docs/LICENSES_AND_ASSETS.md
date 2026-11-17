@@ -39,9 +39,9 @@ The `drawio-vector` adapter writes the open XML `.drawio` source itself and does
 | Manimble engine/editor code | BSD-2-Clause | External optional GUI and package-conversion CLI; no upstream code vendored |
 | BioCartoon catalogue and command-line/MCP source | BSD-2-Clause | External optional scientific-asset search and download; no upstream code vendored |
 | BioCartoon graphical editor/web app | AGPL-3.0-or-later | External app only; never copy the editor's code into this toolkit |
-| BioCartoon catalogue artwork | Mixed: CC0, public domain, CC BY, CC BY-SA, MIT, BSD, etc. | Individual icon license, author, credit, source, and modification metadata are mandatory |
+| BioCartoon catalogue artwork | Mixed: CC0, public domain, CC BY, CC BY-SA, MIT, BSD, etc. | Individual icon license, credit, source, and modification metadata are required; preserve author when supplied and warn when absent |
 
-A BioCartoon `get ID --json` record provides `license`, `credit`, `source`, `author`, and applicable SVG/PNG URLs. Inspect the actual icon; a successful keyword search is not scientific validation. Register a **downloaded** selected icon with `scifig assets biocartoon-register --metadata asset.json --file selected.svg --used-in fig1`. The register operation is offline, hashes the local file, and uses a separate `.scifig/assets/biocartoon.json` manifest; it neither downloads nor modifies the icon. Every adaptation requires a modification note. Some icons are PNG-only.
+A BioCartoon `get ID --json` record provides `license`, `credit`, `source`, an author field (possibly empty), and applicable SVG/PNG URLs. Inspect the actual icon; a successful keyword search is not scientific validation. Register a **downloaded** selected icon with `scifig assets biocartoon-register --metadata asset.json --file selected.svg --used-in fig1`. The register operation is offline, hashes the local file, and uses a separate `.scifig/assets/biocartoon.json` manifest; it neither downloads nor modifies the icon. Every adaptation requires a modification note. Some icons are PNG-only.
 
 Refer to `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`. The asset license, rather than the application's BSD or AGPL license, determines permissible figure reuse and credit requirements.
 

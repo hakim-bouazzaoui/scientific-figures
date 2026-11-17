@@ -61,6 +61,52 @@ def acquire_biocartoon_asset(
         raise ValueError("BioCartoon catalog ID contains unexpected characters")
     if file_type not in {"auto", "svg", "png"}:
         raise ValueError("file_type must be auto, svg, or png")
+    # Reuse a previously downloaded file without invoking the external program
+    # or network; a second figure only needs a provenance-manifest update.
+    stem = re.sub(r"[^A-Za-z0-9._-]", "_", catalog_id).lstrip("._")
+    if not stem:
+        raise ValueError("BioCartoon ID does not yield a safe local filename")
+    folder = Path(out_dir)
+    metadata_file = folder / f"{stem}.json"
+    svg_file = folder / f"{stem}.svg"
+    png_file = folder / f"{stem}.png"
+    if metadata_file.exists():
+        try:
+            stored = json.loads(metadata_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"BioCartoon saved metadata is invalid: {metadata_file}") from exc
+        if not isinstance(stored, dict) or stored.get("id") != catalog_id:
+            raise ValueError("Existing BioCartoon metadata ID differs; refusing to overwrite another icon")
+        if not force:
+            selected_file = (
+                svg_file if file_type == "svg" and svg_file.is_file()
+                else png_file if file_type == "png" and png_file.is_file()
+                else svg_file if file_type == "auto" and svg_file.is_file()
+                else png_file if file_type == "auto" and png_file.is_file()
+                else None
+            )
+            if selected_file is None:
+                raise ValueError(
+                    "BioCartoon metadata exists but the selected asset file does not; "
+                    "use --force to repair or change format"
+                )
+            record = register_biocartoon_asset(
+                manifest_path, metadata_path=metadata_file,
+                local_file=selected_file, used_in=used_in or [],
+            )
+            return {
+                "manifest": str(manifest_path),
+                "metadata_file": str(metadata_file),
+                "asset_file": str(selected_file),
+                "asset": record,
+                "reused": True,
+            }
+    elif not force and (svg_file.exists() or png_file.exists()):
+        raise ValueError(
+            "BioCartoon artwork exists without matching metadata; "
+            "use --force to repair after reviewing the file"
+        )
+
     exe = (
         executable
         or os.environ.get("SCIFIG_BIOCARTOON_BIN")
@@ -85,18 +131,8 @@ def acquire_biocartoon_asset(
     if selected == "svg" and not has_svg:
         raise ValueError(f"{catalog_id} does not publish an SVG; request PNG or auto")
 
-    # Catalog IDs may contain '/' (user-generated items); never make directories
-    # from IDs received through the external catalog.
-    stem = re.sub(r"[^A-Za-z0-9._-]", "_", catalog_id).lstrip("._")
-    if not stem:
-        raise ValueError("BioCartoon ID does not yield a safe local filename")
-    folder = Path(out_dir)
+    # Avoid using external catalog IDs as path components.
     asset_file = folder / f"{stem}.{selected}"
-    metadata_file = folder / f"{stem}.json"
-    if not force and (asset_file.exists() or metadata_file.exists()):
-        raise ValueError(
-            f"BioCartoon asset already exists at {folder}; use --force to replace it"
-        )
 
     folder.mkdir(parents=True, exist_ok=True)
     try:
@@ -124,4 +160,5 @@ def acquire_biocartoon_asset(
         "metadata_file": str(metadata_file),
         "asset_file": str(asset_file),
         "asset": record,
+        "reused": False,
     }

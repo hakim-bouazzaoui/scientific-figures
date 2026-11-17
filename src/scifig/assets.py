@@ -118,8 +118,14 @@ def register_biocartoon_asset(
     )
     if payload.get("provider") != "biocartoon":
         raise ValueError("BioCartoon assets need a separate manifest with provider='biocartoon'")
+    # Preserve uses across several figures instead of losing earlier provenance
+    # when a previously acquired asset is registered again.
+    asset_id = f"biocartoon:{metadata['id']}"
+    previous = next((item for item in payload["assets"] if item.get("id") == asset_id), None)
+    previous_uses = previous.get("used_in") or [] if previous else []
+    merged_uses = list(dict.fromkeys([*previous_uses, *(used_in or [])]))
     record = {
-        "id": f"biocartoon:{metadata['id']}",
+        "id": asset_id,
         "catalog_id": str(metadata["id"]),
         "name": str(metadata["title"]),
         "author": str(metadata.get("author") or ""),
@@ -136,7 +142,7 @@ def register_biocartoon_asset(
         "retrieved_at": datetime.now(timezone.utc).date().isoformat(),
         "modified": bool(modified),
         "modification_note": modification_note,
-        "used_in": used_in or [],
+        "used_in": merged_uses,
         "local_file": str(local),
         "sha256": sha256_file(local),
     }
