@@ -11,6 +11,19 @@ Reviewed against the upstream repositories on 2026-11-17. These integrations are
 
 **Recommendation:** keep Matplotlib/R/genome renderers for quantitative evidence; keep Draw.io vector for deterministic editable topology; use Blender/viz-bio-cell-mol for actual 3D cellular/molecular mechanisms. Use Manimble for motion that explains a temporal or mechanistic sequence, and BioCartoon for semantically appropriate, individually licensed SVG/PNG assets. Neither should become the default for every figure.
 
+## Preferred illustration workflow: search first, then compose or generate only what is needed
+
+BioCartoon should be the **first-choice source of pre-existing biomedical illustrations and icons** whenever a figure or presentation needs an illustrated biological object. Its extensive, generally high-quality scientific catalogue makes it a practical free alternative to proprietary illustration libraries such as BioRender. This is a preference for **reusing appropriate assets**, not a claim that every entry is better, that the library covers every mechanism, or that every image is free of attribution requirements.
+
+1. **Identify the required scientific entities**, spatial relationships and actions from the Figure Contract. Separate data-bearing plots from illustrative assets.
+2. **Search BioCartoon first for illustrated entities** (e.g. cell types, organelles, chromosomes, proteins, tissues, experimental equipment). Inspect actual previews and relevant variations; do not select based on text-only search rank.
+3. **Assess each candidate** for biological correctness, drawing quality, relevance, composition, editability (SVG preferred where genuinely vector; PNG acceptable), license and attribution.
+4. **Build a hybrid figure if useful**: combine one or more BioCartoon assets with custom Draw.io/SVG elements, data-driven Matplotlib/R panels, explanatory arrows/labels or original illustration. A generative image technique can supply only missing or genuinely bespoke elements; match the overall aesthetic and do not use generative art to invent data or unsupported molecular/clinical claims.
+5. **Check the final whole**, rather than the asset alone: layout, stroke weights, palette, collisions, readability at final size, scientific interpretation, licenses, credits, modification notes and source hashes. Record which elements were reused, adapted or created.
+6. **For a presentation or animation**, import the verified assets into Manimble and compose them with Manim shapes, plots and timed transitions. Preserve the editable Python deck and the original asset files. The existing Manimble BioCartoon picker makes this especially convenient.
+
+If no suitable artwork exists or the subject requires exact molecular structures, patient-specific evidence, quantitative visualization or a unique scientific mechanism, use the best specialized renderer or create original artwork. The goal is to avoid **unnecessary regeneration**, not to make every figure look like a collage of icons. This policy is advisory, does not make installation mandatory, and cannot override license or scientific-validity constraints.
+
 ## What Manimble actually does
 
 - Manimble's native front end is a **macOS 13+** application (Apple Silicon and Intel); Windows/Linux native front ends are not presently provided.

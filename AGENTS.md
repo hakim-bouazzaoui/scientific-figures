@@ -82,6 +82,14 @@ Manimble is an external macOS/Manim Slides editor, not a general-purpose statist
 
 Consult `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md` for routing, export limitations, and provenance.
 
+### Biological illustration: asset-first policy
+
+For scientific figures, graphical abstracts, slides and teaching materials that need biological/biomedical **illustrations or pictograms**, **search BioCartoon first** (its curated catalogue also indexes Bioicons, NIH BioArt, SciDraw, Reactome, Health Icons and Servier). Prefer an already available, high-quality, scientifically accurate asset over drawing or AI-generating the same standard object from scratch. This is a **conditional preference**, not a mandatory dependency or a universal renderer choice: it does not replace data-driven plots, domain-specific diagrams, actual molecular structures or user-specified custom artwork.
+
+Before selecting an icon: inspect actual candidate artwork rather than trusting text similarity; verify biological identity, style, SVG/PNG availability, editability, attribution and license for the intended use. When an individual asset does not express the intended claim, combine **selected BioCartoon icons** with **newly authored vector geometry, annotation, data plots, or a limited original/generated illustration**. Both techniques may be mixed within one figure, with explicit asset provenance, modifications and human scientific/visual review. Prefer editable SVG originals where available, and avoid unnecessary generated approximations of well-drawn biological assets.
+
+For presentations, Manimble can arrange and animate verified BioCartoon icons alongside original Manim shapes and quantitative plots; its native BioCartoon integration makes this combination practical. Use motion only where it improves understanding. If BioCartoon is unavailable or unsuitable, continue with existing renderers/tools and document the choice. This recommendation is **soft**: scientific fidelity, target-journal rules and licensing take precedence.
+
 ## 7. Assets and licenses
 
 Read `docs/LICENSES_AND_ASSETS.md` before importing third-party visual assets.

@@ -96,8 +96,9 @@ Bioicons is an asset provider, not a renderer. Search/select SVG assets by scien
 
 ## BioCartoon: illustrated biomedical assets
 
-BioCartoon is **not a renderer**. Search its catalog with the external CLI/MCP, inspect icon artwork and details, and register each downloaded SVG or PNG with author, credit, license, source collection, SHA-256, and figure usage. Prefer biologically accurate and publication-suitable assets; license and quality requirements are evaluated per icon. Manimble already has an integrated BioCartoon picker, but the same asset metadata must be preserved when figures use its illustrations.
+BioCartoon is **not a renderer**, but it is the **preferred first place to search for existing biological and biomedical illustration assets**. Before drawing or generating common objects (cells, organelles, DNA, proteins, anatomy, laboratory pictograms) from scratch, look for suitable high-quality catalogue artwork. Search with the external CLI/MCP, inspect icon artwork and details, and register each downloaded SVG or PNG with author, credit, license, source collection, SHA-256, and figure usage. Prefer biologically accurate and publication-suitable assets; license and quality requirements are evaluated per icon. Manimble already has an integrated BioCartoon picker, but the same asset metadata must be preserved when figures use its illustrations.
 
+This is an **asset-first, not asset-only** policy: reuse existing icons when scientifically appropriate, then compose or refine them with Draw.io/custom SVG, native Matplotlib/R plots, annotations, or a limited new/generated illustration to depict something absent from the catalogue. Do not replace quantitative results with decorative icons. Keep colors and line weights consistent, review all biological details and licensing, and record any changes. For animated decks, Manimble can combine BioCartoon imagery with original Manim objects.
 Full detail: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`.
 
 ## Molecular/cellular 3D and animation

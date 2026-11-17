@@ -66,6 +66,12 @@ The registry is packaged with the Python project and mirrored at `assets/render_
 
 Full researched workflow and license distinctions: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`.
 
+### Biological illustration selection: prefer existing assets
+
+When biological icons, cells, organelles, organisms, pathways or laboratory pictograms are required, **first look for a suitable existing BioCartoon asset** before commissioning or generating one from scratch. BioCartoon is a preferred source of illustration assets, **not** a replacement for domain-specific renderers. The selection should be visual and scientific: inspect candidates, check source/author/license/credit, compare variants, and preserve editable SVG when available. If a match exists, reuse or adapt it with recorded provenance. If only part of the composition exists, **combine BioCartoon assets with original vector shapes, data-driven plots, manually drawn or generated elements**; keep the entire figure coherent and scientifically verified.
+
+Do not force an icon into an unsuitable role or generate redundant copies of existing high-quality icons. If no appropriate icon is available, use the best native renderer or create a custom illustration. This is a flexible preference, never a hard quality gate, a licensing shortcut or permission to alter biological meaning. For animated talks, Manimble can combine BioCartoon assets, Manim code and existing figure derivatives. See the integration guide for formats, limitations and provenance.
+
 ## Paper palette policy
 
 House palette, paper palette, and numeric colormap are different concepts.

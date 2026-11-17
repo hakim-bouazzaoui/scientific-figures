@@ -78,6 +78,8 @@ Two external resources extend the toolkit without replacing its canonical Figure
 
 These tools are **not automatically installed**. Avoid bulk vendoring artworks; retain their original per-icon licenses. See [the integration guide](docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md) for commands, platform limits, scientific QC, and source references.
 
+**Default illustration workflow:** when a biology figure or slide needs an icon or illustrated object, check BioCartoon first rather than generating a generic replacement from scratch. Prefer visually verified, scientifically accurate existing SVG/PNG assets, and combine them with custom vector layouts, quantitative plots or original/generated elements when necessary. For animated explanations, Manimble can integrate BioCartoon icons with Manim objects. This is a flexible asset-selection preference, not a change to quantitative renderer routing or licensing requirements.
+
 ## Install for development
 
 ```bash
