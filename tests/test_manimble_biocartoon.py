@@ -192,3 +192,22 @@ def test_biocartoon_cli_requires_explicit_executable(tmp_path: Path, monkeypatch
     monkeypatch.setattr("scifig.biocartoon_cli.shutil.which", lambda exe: None)
     with pytest.raises(RuntimeError, match="unavailable"):
         acquire_biocartoon_asset("BA001505", out_dir=tmp_path)
+
+
+def test_biocartoon_author_absent_keeps_credit_and_warns(tmp_path: Path):
+    """Never invent an artist; an incomplete optional author field is reviewable."""
+    art = tmp_path / "asset.png"
+    art.write_bytes(b"\x89PNG\r\n\x1a\n")
+    meta = tmp_path / "asset.json"
+    meta.write_text(json.dumps({
+        "id": "HI007", "title": "Icon", "source": "healthicons",
+        "license": "CC0-1.0", "credit": "Health Icons, CC0",
+        "url": "https://example.org/hi007.png",
+    }), encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    record = register_biocartoon_asset(manifest, metadata_path=meta, local_file=art)
+    assert record["author"] == ""
+    findings = audit_asset_manifest(load_asset_manifest(manifest))
+    assert len(findings) == 1
+    assert findings[0]["severity"] == "warning"
+    assert "author" in findings[0]["message"]

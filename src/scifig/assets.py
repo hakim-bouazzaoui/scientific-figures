@@ -93,7 +93,7 @@ def register_biocartoon_asset(
     metadata = json.loads(Path(metadata_path).read_text(encoding="utf-8"))
     if not isinstance(metadata, dict):
         raise ValueError("BioCartoon metadata must be a JSON object")
-    for key in ("id", "title", "author", "license", "credit", "source"):
+    for key in ("id", "title", "license", "credit", "source"):
         if not str(metadata.get(key) or "").strip():
             raise ValueError(f"BioCartoon metadata requires {key}")
     source_url = metadata.get("source_url") or metadata.get("svg_url") or metadata.get("url")
@@ -122,7 +122,7 @@ def register_biocartoon_asset(
         "id": f"biocartoon:{metadata['id']}",
         "catalog_id": str(metadata["id"]),
         "name": str(metadata["title"]),
-        "author": str(metadata["author"]),
+        "author": str(metadata.get("author") or ""),
         "license": str(metadata["license"]),
         "credit": str(metadata["credit"]),
         "source": str(source_url),
@@ -171,9 +171,14 @@ def audit_asset_manifest(payload: dict[str, Any]) -> list[dict[str, str]]:
         if icon_id in seen:
             findings.append({"severity": "error", "id": icon_id, "message": "duplicate asset id"})
         seen.add(icon_id)
-        for field in (("name", "author", "license", "source", "credit", "source_collection") if payload.get("provider") == "biocartoon" else ("name", "author", "license", "source")):
+        for field in (("name", "license", "source", "credit", "source_collection") if payload.get("provider") == "biocartoon" else ("name", "author", "license", "source")):
             if not item.get(field):
                 findings.append({"severity": "error", "id": icon_id, "message": f"missing {field}"})
+        if payload.get("provider") == "biocartoon" and not item.get("author"):
+            findings.append({
+                "severity": "warning", "id": icon_id,
+                "message": "author not supplied by catalog; verify credit/source attribution",
+            })
         if item.get("modified") and not item.get("modification_note"):
             findings.append({"severity": "error", "id": icon_id, "message": "modified asset has no modification_note"})
         local = item.get("local_file")

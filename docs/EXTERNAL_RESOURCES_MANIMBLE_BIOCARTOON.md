@@ -167,7 +167,7 @@ Suggested routing: ordinary biological figures → BioCartoon CLI + vector compo
 - The **artwork** has *its own* upstream license: examples include public domain, CC0, CC BY 3.0/4.0, CC BY-SA 3.0/4.0, MIT and BSD. Bioicons and SciDraw contain mixed per-item licensing. **Do not assume BSD-2-Clause applies to icons.**
 - For CC BY, preserve the specific credited author, source and license. For CC BY-SA, review share-alike obligations for adapted artwork before use in a publication or derivative.
 - Store `biocartoon:<catalog-id>`, original source collection, title, author, `license`, `credit`, canonical source/asset URL, selected local file, SHA-256, retrieval date, modifications and figure usage. Any modification needs an explicit note.
-- License and readability audits are conservative: scientific relevance and legal suitability require review. No automatic bulk download or commit of the complete catalogue (>1 GB).
+- An absent `author` field from the upstream catalog must not be fabricated: retain the credit/source and flag a review warning, while still requiring a stated individual license and credit. License and readability audits are conservative: scientific relevance and legal suitability require review. No automatic bulk download or commit of the complete catalogue (>1 GB).
 - Avoid copying/editing BioCartoon's AGPL application code into this toolkit. Use the separately licensed external CLI, tools and exported files.
 
 ## Scientific quality and presentation checks
