@@ -162,3 +162,19 @@ Role: advanced R forest renderer.
 Use for table-integrated forest figures, multiple confidence intervals per row, rich grid text, and custom confidence interval drawing. Use the core Matplotlib forest helper for simple forest panels embedded in an otherwise Matplotlib figure.
 
 Upstream license: GPL-2.0; use as an external dependency, do not vendor source.
+
+## pachterlab/Manimble
+
+Role: optional scientific slide authoring, animation and macOS graphical editing of Python/Manim Slides decks.
+
+Verified via upstream README, engine architecture/protocol, AI-agent guide, package CLI, export documentation and BioCartoon picker/SVG preparation. The editor runs on macOS 13+; its engine is Python. A portable `.manimble` archive is convertible with the separate `manimbler` CLI to MP4/PDF/HTML, but PowerPoint/Keynote authoring/export occurs in the GUI. Existing scientific-figures contracts and editable code remain source of truth. No upstream code is copied.
+
+Upstream license: BSD-2-Clause. References: https://github.com/pachterlab/Manimble and https://pachterlab.github.io/Manimble/
+
+## josephrich98/biocartoon and biocartoon-app
+
+Role: optional searchable biomedical illustration and icon source plus standalone figure editor, with existing Manimble picker interoperability.
+
+Verified CLI/MCP commands, SQLite asset metadata including per-item credit/license, SVG/PNG availability, source collections and catalog count from the upstream README/source. Integrate by an external CLI and local asset-provenance records, not by bulk vendoring code or icons. Inspect icons for scientific suitability and keep versioned hashes/credits.
+
+The catalogue and CLI code are BSD-2-Clause; the graphical desktop/web editor is AGPL-3.0-or-later. Artwork remains under each item's upstream license (including public domain, CC0, CC BY, CC BY-SA, MIT/BSD). References: https://github.com/josephrich98/biocartoon, https://github.com/josephrich98/biocartoon-app and https://biocartoon.com/

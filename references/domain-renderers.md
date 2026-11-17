@@ -90,6 +90,17 @@ Arrows must have explicit semantics: causal, temporal, data flow, association, a
 
 Bioicons is an asset provider, not a renderer. Search/select SVG assets by scientific meaning and license. Store per-icon provenance and attribution.
 
+## Manimble: animated scientific presentations
+
+`manimble` is an optional external presentation authoring route, not an alternative to Matplotlib, Draw.io, or domain-specific analysis renderers. Its macOS Python/Manim Slides editor supports graphical and code-based editing, builds, mathematical formulas and animated sequences. Use when motion communicates timing, mechanism or procedural progression. The `scifig` adapter creates an editable Python-deck handoff (no executable command) or plans `manimbler` conversion for a **pre-existing** packaged `.manimble` archive to MP4, PDF or HTML. PPTX/Keynote export belongs to the desktop editor. Retain the Python deck as the source; inspect each build and export.
+
+## BioCartoon: illustrated biomedical assets
+
+BioCartoon is **not a renderer**, but it is the **preferred first place to search for existing biological and biomedical illustration assets**. Before drawing or generating common objects (cells, organelles, DNA, proteins, anatomy, laboratory pictograms) from scratch, look for suitable high-quality catalogue artwork. Search with the external CLI/MCP, inspect icon artwork and details, and register each downloaded SVG or PNG with author, credit, license, source collection, SHA-256, and figure usage. Prefer biologically accurate and publication-suitable assets; license and quality requirements are evaluated per icon. Manimble already has an integrated BioCartoon picker, but the same asset metadata must be preserved when figures use its illustrations.
+
+This is an **asset-first, not asset-only** policy: reuse existing icons when scientifically appropriate, then compose or refine them with Draw.io/custom SVG, native Matplotlib/R plots, annotations, or a limited new/generated illustration to depict something absent from the catalogue. Do not replace quantitative results with decorative icons. Keep colors and line weights consistent, review all biological details and licensing, and record any changes. For animated decks, Manimble can combine BioCartoon imagery with original Manim objects.
+Full detail: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`.
+
 ## Molecular/cellular 3D and animation
 
 Delegate to `hakim-bouazzaoui/viz-bio-cell-mol` when 3D, molecular structure, reaction-diffusion, or biological animation is genuinely informative.

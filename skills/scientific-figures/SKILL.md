@@ -58,6 +58,22 @@ Do not force all figures through one backend.
 
 The registry is packaged with the Python project and mirrored at `assets/render_registry.json` for human inspection. Missing external dependencies are reported, not silently installed.
 
+## Optional external presentation and icon resources
+
+- Manimble: use the `manimble` route for animated scientific presentations and a reproducible handoff to the macOS Python/Manim Slides editor; the optional `manimbler` CLI converts existing `.manimble` packages to MP4/PDF/HTML, **not** PowerPoint.
+- BioCartoon: an **asset provider**, not a plotting renderer. Select science-appropriate icons through its separate CLI/MCP or editor; inspect each candidate; save `biocartoon get <id> --json` and the selected SVG/PNG; register its per-asset attribution/license/source/hash using `scifig assets biocartoon-register`.
+- Never install external tools silently, claim that all BioCartoon artwork is BSD/CC0, or alter figures' original scientific evidence for a more attractive slide.
+
+For independent agent operation, **call the upstream `biocartoon search ... --icons --no-sql --json`** rather than treating `scifig assets biocartoon-search` (which only reads an already-registered local manifest) as a catalog search. After visual and license review, `scifig assets biocartoon-acquire ID --used-in FIG_ID` explicitly runs upstream `get`/`fetch` and registers the asset. The optional `biocartoon mcp` serves the same catalog over stdio; the desktop editor's own `biocartoon app` command is a **different, editor-only build**. Manimble uses BioCartoon's CLI internally (minimum picker CLI version 0.4.3 at review), not a distinct catalog. Keep third-party tools optional and do not assume ChatGPT or other agents always have terminal access.
+
+Full researched workflow and license distinctions: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`.
+
+### Biological illustration selection: prefer existing assets
+
+When biological icons, cells, organelles, organisms, pathways or laboratory pictograms are required, **first look for a suitable existing BioCartoon asset** before commissioning or generating one from scratch. BioCartoon is a preferred source of illustration assets, **not** a replacement for domain-specific renderers. The selection should be visual and scientific: inspect candidates, check source/author/license/credit, compare variants, and preserve editable SVG when available. If a match exists, reuse or adapt it with recorded provenance. If only part of the composition exists, **combine BioCartoon assets with original vector shapes, data-driven plots, manually drawn or generated elements**; keep the entire figure coherent and scientifically verified.
+
+Do not force an icon into an unsuitable role or generate redundant copies of existing high-quality icons. If no appropriate icon is available, use the best native renderer or create a custom illustration. This is a flexible preference, never a hard quality gate, a licensing shortcut or permission to alter biological meaning. For animated talks, Manimble can combine BioCartoon assets, Manim code and existing figure derivatives. See the integration guide for formats, limitations and provenance.
+
 ## Paper palette policy
 
 House palette, paper palette, and numeric colormap are different concepts.

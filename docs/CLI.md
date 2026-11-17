@@ -160,7 +160,35 @@ scifig pptx derivatives/fig1-ppt/figure.png derivatives/fig2-ppt/figure.png \
 
 The PPTX file is a presentation artifact, not the scientific source of truth.
 
-## 12. Verify a journal profile explicitly
+## 12. Optional Manimble handoff and BioCartoon asset registration
+
+```bash
+# Manimble: optional external editor or packaged conversion
+scifig route animated-scientific-presentation
+scifig render presentations/manimble.yaml --out-dir .scifig/render-plans/manimble
+# For an existing .manimble package, the corresponding render spec can plan conversion:
+scifig render presentations/manimble-package.yaml
+# Conversion only by explicit opt-in, once manimbler is separately installed:
+scifig render presentations/manimble-package.yaml --execute
+
+# BioCartoon: discover icons using separately installed upstream CLI:
+biocartoon search mitochondria --icons --json
+biocartoon get BA001505 --json > asset.json
+# Download an SVG *only if get confirms SVG support*; otherwise choose PNG.
+# After visual inspection and per-asset license review, automatic fetch + provenance:
+scifig assets biocartoon-acquire BA001505 --used-in fig2
+# Reuse the already-downloaded file in another figure without a new download:
+scifig assets biocartoon-acquire BA001505 --used-in fig3
+# Or use upstream fetch and the separate register command:
+biocartoon fetch BA001505 --out assets/selected.svg
+scifig assets biocartoon-register --metadata asset.json --file assets/selected.svg --used-in fig2
+scifig assets biocartoon-search mitochondria
+scifig assets audit --manifest .scifig/assets/biocartoon.json
+```
+
+BioCartoon registration is offline and stores the original per-icon author, credit, license, source and local file SHA-256. Manimble deck handoff does not launch the macOS GUI, and `manimbler` package conversion does not export PPTX. See `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md` for correct YAML specs, limitations and licenses.
+
+## 13. Verify a journal profile explicitly
 
 ```bash
 scifig journal init "Target Journal" --out .scifig/journals/target.json

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +76,84 @@ def register_bioicon(
     return record
 
 
+
+def register_biocartoon_asset(
+    manifest_path: str | Path,
+    *,
+    metadata_path: str | Path,
+    local_file: str | Path,
+    modified: bool = False,
+    modification_note: str | None = None,
+    used_in: list[str] | None = None,
+) -> dict[str, Any]:
+    """Register a downloaded BioCartoon item using its original 'get --json' metadata.
+
+    Registration is offline and does not assume a common license across icons.
+    """
+    metadata = json.loads(Path(metadata_path).read_text(encoding="utf-8"))
+    if not isinstance(metadata, dict):
+        raise ValueError("BioCartoon metadata must be a JSON object")
+    for key in ("id", "title", "license", "credit", "source"):
+        if not str(metadata.get(key) or "").strip():
+            raise ValueError(f"BioCartoon metadata requires {key}")
+    source_url = metadata.get("source_url") or metadata.get("svg_url") or metadata.get("url")
+    if not str(source_url or "").strip():
+        raise ValueError("BioCartoon metadata requires source_url, svg_url or url")
+    if modified and not modification_note:
+        raise ValueError("modified BioCartoon assets require modification_note")
+
+    local = Path(local_file)
+    if not local.is_file():
+        raise FileNotFoundError(local)
+    if local.suffix.lower() not in {".svg", ".png"}:
+        raise ValueError("BioCartoon asset must be a locally downloaded .svg or .png file")
+    if local.suffix.lower() == ".svg" and not metadata.get("svg_url"):
+        raise ValueError("BioCartoon metadata has no SVG URL for this selected icon")
+
+    target = Path(manifest_path)
+    payload = (
+        load_asset_manifest(target)
+        if target.exists()
+        else {"schema_version": 1, "provider": "biocartoon", "assets": []}
+    )
+    if payload.get("provider") != "biocartoon":
+        raise ValueError("BioCartoon assets need a separate manifest with provider='biocartoon'")
+    # Preserve uses across several figures instead of losing earlier provenance
+    # when a previously acquired asset is registered again.
+    asset_id = f"biocartoon:{metadata['id']}"
+    previous = next((item for item in payload["assets"] if item.get("id") == asset_id), None)
+    previous_uses = previous.get("used_in") or [] if previous else []
+    merged_uses = list(dict.fromkeys([*previous_uses, *(used_in or [])]))
+    record = {
+        "id": asset_id,
+        "catalog_id": str(metadata["id"]),
+        "name": str(metadata["title"]),
+        "author": str(metadata.get("author") or ""),
+        "license": str(metadata["license"]),
+        "credit": str(metadata["credit"]),
+        "source": str(source_url),
+        "source_collection": str(metadata["source"]),
+        "source_name": str(metadata.get("source_name") or metadata["source"]),
+        "variant": metadata.get("variant"),
+        "category": metadata.get("category"),
+        "tags": metadata.get("tags") or [],
+        "svg_url": metadata.get("svg_url"),
+        "png_url": metadata.get("url"),
+        "retrieved_at": datetime.now(timezone.utc).date().isoformat(),
+        "modified": bool(modified),
+        "modification_note": modification_note,
+        "used_in": merged_uses,
+        "local_file": str(local),
+        "sha256": sha256_file(local),
+    }
+    payload["assets"] = sorted(
+        [item for item in payload["assets"] if item.get("id") != record["id"]] + [record],
+        key=lambda item: str(item.get("id")),
+    )
+    write_asset_manifest(payload, target)
+    return record
+
+
 def search_bioicons(payload: dict[str, Any], query: str) -> list[dict[str, Any]]:
     needle = query.casefold().strip()
     if not needle:
@@ -83,7 +162,7 @@ def search_bioicons(payload: dict[str, Any], query: str) -> list[dict[str, Any]]
     for item in payload.get("assets", []):
         haystack = " ".join(
             str(value)
-            for value in [item.get("id"), item.get("name"), item.get("author"), *(item.get("tags") or [])]
+            for value in [item.get("id"), item.get("name"), item.get("author"), item.get("category"), item.get("source_collection"), *(item.get("tags") or [])]
         ).casefold()
         if needle in haystack:
             matches.append(item)
@@ -98,9 +177,14 @@ def audit_asset_manifest(payload: dict[str, Any]) -> list[dict[str, str]]:
         if icon_id in seen:
             findings.append({"severity": "error", "id": icon_id, "message": "duplicate asset id"})
         seen.add(icon_id)
-        for field in ("name", "author", "license", "source"):
+        for field in (("name", "license", "source", "credit", "source_collection") if payload.get("provider") == "biocartoon" else ("name", "author", "license", "source")):
             if not item.get(field):
                 findings.append({"severity": "error", "id": icon_id, "message": f"missing {field}"})
+        if payload.get("provider") == "biocartoon" and not item.get("author"):
+            findings.append({
+                "severity": "warning", "id": icon_id,
+                "message": "author not supplied by catalog; verify credit/source attribution",
+            })
         if item.get("modified") and not item.get("modification_note"):
             findings.append({"severity": "error", "id": icon_id, "message": "modified asset has no modification_note"})
         local = item.get("local_file")

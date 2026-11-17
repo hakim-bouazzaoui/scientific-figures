@@ -76,6 +76,20 @@ Examples:
 
 Do not install external packages silently. Report missing dependencies and preserve a reproducible command/environment plan.
 
+### Optional scientific presentations
+
+Manimble is an external macOS/Manim Slides editor, not a general-purpose statistical plotting backend. Prefer it when animation or a Python-based editable deck materially improves scientific communication. `scifig render` only plans a deck handoff or converts an already-packaged `.manimble` via the optional `manimbler` CLI. Never claim that a PowerPoint export preserves native animations or fully editable plots. Review every build and retain its original Python deck.
+
+Consult `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md` for routing, export limitations, and provenance.
+
+### Biological illustration: asset-first policy
+
+For scientific figures, graphical abstracts, slides and teaching materials that need biological/biomedical **illustrations or pictograms**, **search BioCartoon first** (its curated catalogue also indexes Bioicons, NIH BioArt, SciDraw, Reactome, Health Icons and Servier). Prefer an already available, high-quality, scientifically accurate asset over drawing or AI-generating the same standard object from scratch. This is a **conditional preference**, not a mandatory dependency or a universal renderer choice: it does not replace data-driven plots, domain-specific diagrams, actual molecular structures or user-specified custom artwork.
+
+Before selecting an icon: inspect actual candidate artwork rather than trusting text similarity; verify biological identity, style, SVG/PNG availability, editability, attribution and license for the intended use. When an individual asset does not express the intended claim, combine **selected BioCartoon icons** with **newly authored vector geometry, annotation, data plots, or a limited original/generated illustration**. Both techniques may be mixed within one figure, with explicit asset provenance, modifications and human scientific/visual review. Prefer editable SVG originals where available, and avoid unnecessary generated approximations of well-drawn biological assets.
+
+For presentations, Manimble can arrange and animate verified BioCartoon icons alongside original Manim shapes and quantitative plots; its native BioCartoon integration makes this combination practical. Use motion only where it improves understanding. If BioCartoon is unavailable or unsuitable, continue with existing renderers/tools and document the choice. This recommendation is **soft**: scientific fidelity, target-journal rules and licensing take precedence.
+
 ## 7. Assets and licenses
 
 Read `docs/LICENSES_AND_ASSETS.md` before importing third-party visual assets.
@@ -83,6 +97,8 @@ Read `docs/LICENSES_AND_ASSETS.md` before importing third-party visual assets.
 Bioicons must be handled per icon: preserve author, license, source, and modification information. Never assume all Bioicons assets inherit the MIT license of the Bioicons website code.
 
 GPL tools such as pyGenomeTracks and forestplot are external dependencies; do not copy their source into this repository.
+
+For **agent-independent BioCartoon discovery**, the upstream command `biocartoon search "term" --icons --no-sql --json` is the authoritative catalog search; `scifig assets biocartoon-search` searches only the local manifest. Inspect candidates, then use `scifig assets biocartoon-acquire ID --used-in FIGURE` to explicitly run `get` + format-correct `fetch` and record attribution/hashes (or do those stages separately). No dependency installation or downloads without an explicit command. `biocartoon mcp` is an optional stdio alternative for compatible agents. Manimble's BioCartoon picker already calls the same external CLI; the editor-specific `biocartoon app` subcommand belongs only to the graphical editor build. Do not conflate `manimbler` package conversion with authoring the Python slides.
 
 ## 8. Exports
 

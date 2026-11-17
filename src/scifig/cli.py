@@ -9,10 +9,12 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .adapters import execute_adapter_plan, plan_adapter, write_adapter_plan
+from .biocartoon_cli import acquire_biocartoon_asset
 from .assets import (
     audit_asset_manifest,
     load_asset_manifest,
     register_bioicon,
+    register_biocartoon_asset,
     search_bioicons,
 )
 from .contract import (
@@ -256,6 +258,33 @@ def _cmd_asset_bioicon_register(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_asset_biocartoon_register(args: argparse.Namespace) -> int:
+    record = register_biocartoon_asset(
+        args.manifest,
+        metadata_path=args.metadata,
+        local_file=args.file,
+        modified=args.modified,
+        modification_note=args.modification_note,
+        used_in=args.used_in or [],
+    )
+    _json_print({"manifest": str(args.manifest), "asset": record})
+    return 0
+
+
+def _cmd_asset_biocartoon_acquire(args: argparse.Namespace) -> int:
+    result = acquire_biocartoon_asset(
+        args.id,
+        out_dir=args.out_dir,
+        manifest_path=args.manifest,
+        executable=args.exe,
+        file_type=args.format,
+        used_in=args.used_in or [],
+        force=args.force,
+    )
+    _json_print(result)
+    return 0
+
+
 def _cmd_asset_bioicon_search(args: argparse.Namespace) -> int:
     payload = load_asset_manifest(args.manifest)
     _json_print({"matches": search_bioicons(payload, args.query)})
@@ -367,6 +396,30 @@ def build_parser() -> argparse.ArgumentParser:
     bio_search.add_argument("query")
     bio_search.add_argument("--manifest", default=".scifig/assets/bioicons.json")
     bio_search.set_defaults(func=_cmd_asset_bioicon_search)
+    bc_register = assets_sub.add_parser("biocartoon-register", help="register a BioCartoon icon from saved 'biocartoon get ID --json' metadata")
+    bc_register.add_argument("--manifest", default=".scifig/assets/biocartoon.json")
+    bc_register.add_argument("--metadata", required=True)
+    bc_register.add_argument("--file", required=True)
+    bc_register.add_argument("--modified", action="store_true")
+    bc_register.add_argument("--modification-note")
+    bc_register.add_argument("--used-in", action="append", default=[])
+    bc_register.set_defaults(func=_cmd_asset_biocartoon_register)
+    bc_acquire = assets_sub.add_parser(
+        "biocartoon-acquire",
+        help="download ONE selected icon using the real BioCartoon CLI and register its metadata",
+    )
+    bc_acquire.add_argument("id", help="catalog ID selected after visual/license review")
+    bc_acquire.add_argument("--out-dir", default="assets/biocartoon")
+    bc_acquire.add_argument("--manifest", default=".scifig/assets/biocartoon.json")
+    bc_acquire.add_argument("--exe", help="path to upstream biocartoon executable")
+    bc_acquire.add_argument("--format", choices=("auto", "svg", "png"), default="auto")
+    bc_acquire.add_argument("--used-in", action="append", default=[])
+    bc_acquire.add_argument("--force", action="store_true", help="explicitly replace a downloaded asset")
+    bc_acquire.set_defaults(func=_cmd_asset_biocartoon_acquire)
+    bc_search = assets_sub.add_parser("biocartoon-search", help="search locally registered BioCartoon icon metadata")
+    bc_search.add_argument("query")
+    bc_search.add_argument("--manifest", default=".scifig/assets/biocartoon.json")
+    bc_search.set_defaults(func=_cmd_asset_bioicon_search)
     asset_audit = assets_sub.add_parser("audit", help="audit asset provenance/license metadata")
     asset_audit.add_argument("--manifest", default=".scifig/assets/bioicons.json")
     asset_audit.set_defaults(func=_cmd_asset_audit)

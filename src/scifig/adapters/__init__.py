@@ -13,6 +13,7 @@ from . import (
     forestplot_r,
     maftools,
     matplotlib_template,
+    manimble_slides,
     pycirclize,
     pygenometracks,
     viz_bio_cell_mol,
@@ -22,6 +23,7 @@ Planner = Callable[[dict[str, Any], str | Path], dict[str, Any]]
 
 PLANNERS: dict[str, Planner] = {
     "matplotlib": matplotlib_template.plan,
+    "manimble": manimble_slides.plan,
     "pycirclize": pycirclize.plan,
     "pygenometracks": pygenometracks.plan,
     "complexheatmap": complexheatmap.plan,
