@@ -112,6 +112,8 @@ The sample ID/path is an *example*; verify that the selected ID has an SVG befor
 
 The standalone MCP server runs with `biocartoon mcp`. It exposes `search_assets`, `get_asset`, `asset_variants`, `asset_image`, `browse_assets`, `list_sources`, `list_categories`, `sql_query`, `db_schema`, `list_templates` and `template_image`. Templates are **whole BioCartoon slide compositions**, not ordinary icons; the standalone CLI's normal search may not include them, while the editor's bundled CLI can. Connect the MCP server only in an environment where the user has chosen to install and trust it; do not require it for `scifig` core.
 
+The **editor build** of BioCartoon's MCP server extends the standalone catalog tools with live canvas operations. Its source documents `canvas_state`, `canvas_insert_asset`, `canvas_render`, `canvas_move_items` and `canvas_update_item`: a coding agent can search the catalog, inspect a candidate image, insert it, move/edit it, and inspect a rendered slide. These commands require a **running BioCartoon editor** on the same computer and are not provided by the standalone catalogue-only CLI. Canvas coordinates use document pixels at **96 dpi**, origin at the **upper-left**, with x/y representing the element's upper-left corner. Treat the editable `.biocartoon` document as the source and preserve asset credits.
+
 BioCartoon's desktop/web editor provides composition, SVG/vector where possible, PNG/PDF/PPTX export, and editable `.biocartoon` projects. Preserve that editable project when it is the asset/figure source; the website and graphical editor are not part of the `scifig` Python dependencies.
 
 ## Licensing and credit: per asset, not per catalogue
@@ -149,3 +151,4 @@ For every final slide or animated figure:
 - https://github.com/josephrich98/biocartoon/blob/main/catalog/src/query.rs
 - https://github.com/josephrich98/biocartoon-app/blob/main/README.md
 - https://github.com/josephrich98/biocartoon-app/blob/main/app/src/export.rs
+- https://github.com/josephrich98/biocartoon-app/blob/main/app/src/mcp.rs
