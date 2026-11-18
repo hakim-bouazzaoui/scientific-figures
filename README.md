@@ -20,6 +20,19 @@ It separates four concerns that are often mixed together:
 - Every external asset and every nontrivial transformation must be traceable.
 - Canonical agent/project state is provider-neutral so ChatGPT, Codex, Claude, Cursor, or another capable agent can use the same contracts.
 
+
+## Editorial-quality conceptual figures
+
+For journal-review schematics, mechanism diagrams, graphical abstracts, workflows, feedback cycles and other editorial figures, the repository adds an **art-direction layer** on top of the existing renderers:
+
+- [Editorial illustration and composition principles](references/editorial-illustration.md) — meaning-first layout, nondecorative biology, and BioCartoon asset-first composition;
+- [Nature/Cell Press visual-reference atlas](docs/EDITORIAL_REFERENCE_ATLAS.md) — vetted links with context, example figure analyses and source/license limitations;
+- [Visual critique and repair rubric](references/visual-critique-rubric.md) — inspect actual final-size renders, identify defects and rerender;
+- [Reusable agent prompt with three example briefs](prompts/editorial-figure-director.md) — conditional cycle, biological pathway and oncology/AI multipanel.
+
+These references help agents make editorial decisions; they **do not** claim endorsement by a publisher, mandate a fixed palette, or replace venue-specific requirements. Source illustrations are linked rather than copied. See [the agent skill](skills/scientific-figures/SKILL.md).
+
+
 ## Architecture
 
 ```text
