@@ -72,6 +72,10 @@ design_analysis:
 
 Anecdotes support the value of **visual assembly and final manual inspection**. They do **not** establish quality superiority, mandatory software or venue requirements.
 
+## Internal original case study — real review figure evolution
+
+[ONCO AI/NGS Figures 1–3: source-verified revisions, visual inspection and lessons](INTERNAL_ONCO_AI_NGS_FIGURE_EVOLUTION.md) analyses the author's Figure 1 v09→v10, Figure 2 v08→v09 and Figure 3 v02→v04. These are original programmatically authored figures in a separate repository branch (not in main). The case study explicitly distinguishes **rendered revisions actually inspected** from v01/v03 iterations **only mentioned in the decision log**. It also distinguishes technical QA PASS from editorial quality and includes remaining limitations. Use it to learn from *decisions*, not as a mandatory template or palette.
+
 ## E. How agents must use this atlas
 
 1. Read only the references relevant to the figure archetype; do not browse dozens of examples for every simple chart.
