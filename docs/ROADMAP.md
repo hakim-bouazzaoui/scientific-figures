@@ -77,6 +77,15 @@ See `docs/TEMPLATES.md` for required columns, scientific limitations, and execut
 
 See `docs/ORCHESTRATION.md` for commands, guarantees, and limitations.
 
+## Editorial-quality visual guidance
+
+- [x] Source-checked Nature/Nature Reviews/Cell Press editorial guidance, peer-reviewed figure-design methods and community workflow links, curated with source type and date.
+- [x] Design-first guidance for conceptual diagrams, review illustrations, cycles, mechanisms, graphical abstracts and selective BioCartoon composition.
+- [x] Reusable LLM art-direction prompt with three concrete briefs and a non-brittle real-render critique/repair rubric; linked from AGENTS, SKILL and README.
+- [ ] **Optional original exemplar gallery**: produce and visually inspect a small set of original, science-checked SVG/PDF examples (e.g. conditional cycle, cell mechanism, data/illustration multipanel). Include editable source, figure brief, critiques, provenance and explicit rights. Do not bulk copy published Nature/Cell artwork.
+- [ ] **Evidence of improvement**: compare actual baseline vs new-guidance results on representative scientific briefs, preferably with blinded expert feedback; optimize instructions only when weaknesses recur. Do not invent a universal aesthetic score.
+- [ ] **Optional visual review helper**: assemble final-size preview/contact sheets and a structured manual critique record without blocking CI on arbitrary font/color/pixel exactness.
+
 ## Later
 
 - optional, advisory visual-regression baselines when a figure family benefits from them; avoid brittle pixel-perfect CI across renderer/font versions;
