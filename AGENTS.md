@@ -119,3 +119,11 @@ Automated QC never replaces scientific review.
 ## 10. LLM neutrality
 
 Do not put canonical project state under `.codex/`, `.claude/`, or another provider directory. Canonical state belongs under `.scifig/`. Provider-specific installation instructions may point to the same `skills/scientific-figures/` directory.
+
+## Editorial figures: art direction and reference use
+
+For a **review schematic, mechanism, workflow, cycle or graphical abstract**, read [the editorial illustration guide](references/editorial-illustration.md), use the [visual critique rubric](references/visual-critique-rubric.md) and consult the [curated Nature/Cell Press reference atlas](docs/EDITORIAL_REFERENCE_ATLAS.md) when visual references matter. The ready-to-use brief is [prompts/editorial-figure-director.md](prompts/editorial-figure-director.md). Keep the visual design original and scientifically source-grounded; never trace/recreate copyright-protected journal figures.
+
+Editorial quality requires decisions about **visual grammar, scientific reading order, hierarchy, meaningful whitespace, and asset coherence** before drawing. Reject decorative diagrams that would communicate better as a table. A circular diagram requires actual recurrence/feedback, not an aesthetic preference alone. Perform at least one real rendered visual critique and make repairs before calling a final deliverable finished.
+
+When BioCartoon is useful, search the upstream catalogue, inspect candidate artwork and rights, acquire only selected assets, and combine them with original editable vector/scientific renderers. Do not force icons into unsuitable roles. The palette, font, and visual rules are defaults, not an immutable Nature/Cell impersonation; venue-specific requirements and AI-art policies must be checked for the actual journal and article type.

@@ -42,6 +42,16 @@ A figure is a scientific communication artifact, not decoration. Preserve the su
 
 See `docs/CLI.md`, `docs/QC.md`, and `docs/ORCHESTRATION.md` for command details and gate limitations.
 
+
+## Editorial figure direction
+
+For conceptual, mechanism, process, cycle, review, graphical-abstract or editorial-quality figure requests, consult `references/editorial-illustration.md` **before laying out the figure**, then apply `references/visual-critique-rubric.md` to the **rendered** result. Use `docs/EDITORIAL_REFERENCE_ATLAS.md` for curated journal-editor guidance, peer-reviewed training and annotated figure links. `prompts/editorial-figure-director.md` is a task-ready prompt with domain examples.
+
+A technical or visually clean plot is not automatically an effective editorial figure. Choose a layout that represents the science (spatial mechanism, conditional loop, time, comparison, decision, data evidence), remove redundant text/decorative icons, and make biological visual assets stylistically coherent. A circular layout requires actual recurrence. Avoid fixed stylistic prescriptions or brittle beauty tests. Editorial review is advisory except where a problem violates scientific truth, publication policy or usable output.
+
+Do **not** treat a Nature Reviews commissioned-figure guide, a Nature research production spec, a historical Cell Press journal example and a current venue's submission requirements as equivalent. Verify journal and AI-art policies before final submission, with current official sources and date of access. Example figures may be studied for transferable principles but not copied or traced.
+
+
 ## Renderer policy
 
 Do not force all figures through one backend.
