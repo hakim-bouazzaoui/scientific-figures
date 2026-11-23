@@ -1,6 +1,6 @@
 # Manimble and BioCartoon: external scientific-figure resources
 
-Reviewed against the upstream repositories on 2026-11-17. These integrations are **optional**. They complement, rather than replace, the scientific-figures Figure Contract, provenance and quality-control workflow.
+Reviewed against the upstream repositories on 2026-11-17. These integrations are **optional**. They complement, rather than replace, the scientific-figures Figure Contract, provenance and quality-control workflow. For fast headless macOS Apple Silicon setup (`pycairo`/`xcb.h`, `pilcompat`), visual contact-sheet curation, headless `Scene.render` + editable `.pptx`/`.pdf` export, parallel multi-agent slide sharding (2 to 3 slides max per subagent), and hard anti-LLM/anti-slop slide gates, read [`MANIMBLE_HEADLESS_AND_SWARM_PLAYBOOK.md`](MANIMBLE_HEADLESS_AND_SWARM_PLAYBOOK.md).
 
 ## Roles and routing
 
