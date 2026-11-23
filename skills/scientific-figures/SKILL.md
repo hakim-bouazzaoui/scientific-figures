@@ -76,7 +76,7 @@ The registry is packaged with the Python project and mirrored at `assets/render_
 
 For independent agent operation, **call the upstream `biocartoon search ... --icons --no-sql --json`** rather than treating `scifig assets biocartoon-search` (which only reads an already-registered local manifest) as a catalog search. After visual and license review, `scifig assets biocartoon-acquire ID --used-in FIG_ID` explicitly runs upstream `get`/`fetch` and registers the asset. The optional `biocartoon mcp` serves the same catalog over stdio; the desktop editor's own `biocartoon app` command is a **different, editor-only build**. Manimble uses BioCartoon's CLI internally (minimum picker CLI version 0.4.3 at review), not a distinct catalog. Keep third-party tools optional and do not assume ChatGPT or other agents always have terminal access.
 
-Full researched workflow and license distinctions: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`.
+Full researched workflow and license distinctions: `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`. Headless macOS Apple Silicon setup, visual contact-sheet BioCartoon selection, headless `Scene.render` + editable `.pptx`/`.pdf` export, parallel multi-agent slide sharding (2 to 3 slides max per subagent), and AST/visual anti-slop gates: `docs/MANIMBLE_HEADLESS_AND_SWARM_PLAYBOOK.md`.
 
 ### Biological illustration selection: prefer existing assets
 
