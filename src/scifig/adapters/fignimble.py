@@ -28,14 +28,21 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
                 "journal": None, "style_overrides": options.get("style_overrides") or {},
                 "panel_ids": options.get("panel_ids") or {}, "alignment_groups": options.get("alignment_groups") or []}
     if options.get("journal"):
-        resolved = resolve_journal_preset(options["journal"])
-        settings["journal"] = resolved
+        try:
+            settings["journal"] = resolve_journal_preset(options["journal"])
+        except KeyError:
+            if not options.get("journal_profile"):
+                raise
     if options.get("journal_profile"):
         profile = json.loads(Path(options["journal_profile"]).read_text(encoding="utf-8"))
         from ..journal import validate_journal_profile
         if any(f["severity"] == "error" for f in validate_journal_profile(profile)):
             raise ValueError("Invalid journal profile")
         settings["journal_profile"] = profile
+        if options.get("journal") and not settings["journal"] and profile["journal"].casefold() != options["journal"].casefold():
+            raise ValueError("Unknown journal name must match the supplied profile")
+        if not settings["journal"] and profile["status"] != "verified":
+            raise ValueError("Unknown journal requires a verified profile")
         if settings["journal"] and profile["journal"].casefold() != settings["journal"]["preset"]["name"].casefold():
             raise ValueError("Journal profile and preset disagree")
     config = root / "fignimble-run.json"

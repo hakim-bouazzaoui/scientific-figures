@@ -20,7 +20,7 @@ scifig render examples/fignimble/render.yaml --out-dir results/fig1-qc
 scifig render examples/fignimble/render.yaml --out-dir results/fig1-qc --execute
 ```
 
-Run from the project working directory, paths in specs are relative to that directory. Native CLI: `fignimble snapshot fig1.py --dpi 300`, `fignimble info fig1.py --json`, `fignimble check fig1.py`, `fignimble export fig1.py fig1.pdf`. Our adapter uses the Python engine in a subprocess, generates an execution plan, and requires explicit execution of trusted source code. An upstream export exit code alone is not proof of success; panel errors block publication of the staged output. Warnings remain advisory unless strict_preflight is requested. Geometry reports actual native plot margins in physical points where available; external and rotated plot areas are not invented. Review plots and final-size export, and run the existing scifig audit/manifest/repro-check and cross-figure checks.
+Run from the project working directory, paths in specs are relative to that directory. Native CLI: `fignimble snapshot fig1.py --dpi 300`, `fignimble info fig1.py --json`, `fignimble check fig1.py`, `fignimble export fig1.py fig1.pdf`. Our adapter uses the Python engine in a subprocess, generates an execution plan, and requires explicit execution of trusted source code. An upstream export exit code alone is not proof of success; panel errors block publication of the staged output. Warnings remain advisory unless strict_preflight is requested. Geometry reports upstream native plot margins or alignment targets in physical points where available (verify final rendered positions separately); external and rotated plot areas are not invented. Review plots and final-size export, and run the existing scifig audit/manifest/repro-check and cross-figure checks.
 
 ## Journal extensions
 
@@ -41,7 +41,16 @@ Review official instructions again for the article type, revision stage and subm
 
 Duplicate only the editable figure source and style for a persistent editorial variant, keeping panel code/data unchanged. For a quick render override use options.journal plus optional options.journal_profile, and options.style_overrides (Style fields and a labels mapping). Verified profile typography fields font, font_size, min_font, linewidth, labels override the preset; other requirements need explicit review. Style is applied in memory, preserving semantic palette and geometry by default. The source is not changed. For persistent editable GUI variants, explicitly author the same settings into a new style.py and new native figure, and register local presets through `scifig.fignimble_journals.register_extensions()` if scifig is available in the editor environment. Unknown journal: use an explicit verified style override rather than falsely assigning another journal.
 
-Compare original physical dimensions to the target. Set output.width_in/height_in as explicit expectations; mismatch stops rendering. If adjustment is required, edit the derivative's native literal geometry or Design weights, preserve panel roles/proportions and rerender; never blindly stretch. Update output path, caption labels and manuscript references deliberately. Bulk adaptation: enumerate figure-set contracts/specs, apply this workflow per figure and run set audit. A general automatic rewrite of arbitrary Python layouts and automatic web verification are not implemented; the agent handles these tasks with review.
+Compare original physical dimensions to the target. Set output.width_in/height_in as explicit expectations; mismatch stops rendering. If adjustment is required, edit the derivative's native literal geometry or Design weights, preserve panel roles/proportions and rerender; never blindly stretch. Update output path, caption labels and manuscript references deliberately. Bulk adaptation: use the new plan-only command below; existing non-Fignimble figures are listed for manual review rather than silently converted. The derivative contract/spec pairs refer to the original native source, so data and layout are preserved. Review each resulting spec, author any necessary native layout derivative, then run each render with --execute and audit the derivative set. A general automatic rewrite of arbitrary Python layouts and automatic web verification are not implemented; the agent handles these tasks with review.
+
+```bash
+scifig set adapt .scifig/figure-set.json --journal 'npj Genomic Medicine' --out-dir derivatives/npj-genmed
+# Optional: --journal-profile .scifig/journals/npj-genomic-medicine.json
+scifig render derivatives/npj-genmed/fig1/render.yaml --contract derivatives/npj-genmed/fig1/contract.yaml --out-dir derivatives/npj-genmed/fig1/qc --execute
+scifig set audit derivatives/npj-genmed/figure-set.json
+```
+
+The existing set entry may contain render_spec; otherwise the planner looks for render.yaml beside contract.yaml. Paths are resolved relative to --root (default current directory). It refuses a nonempty derivative output directory.
 
 ## Reproducibility and safety
 

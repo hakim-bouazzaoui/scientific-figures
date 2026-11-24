@@ -7,6 +7,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
+import shutil
 import sys
 import tempfile
 from importlib import metadata
@@ -23,7 +25,9 @@ def geometry_from_info(info, panel_ids=None, alignment_groups=None):
         if e.get("kind") not in {"panel", "image", "inset"}:
             continue
         oid = str(e["oid"])
-        pid = str(panel_ids.get(oid, oid))
+        pid = str(panel_ids.get(oid, (e.get("props") or {}).get("name") or oid))
+        if pid in outer:
+            raise ValueError(f"Duplicate geometry panel ID: {pid}")
         x, y, w, h = map(float, e["box"])
         outer[pid] = [x * scale, (height-y-h) * scale, (x+w)*scale, (height-y)*scale]
         margins = e.get("aligned") or e.get("margins")
@@ -34,7 +38,8 @@ def geometry_from_info(info, panel_ids=None, alignment_groups=None):
         boxes[pid] = [(x+l)*scale, (height-y-h+b)*scale, (x+w-r)*scale, (height-y-t)*scale]
     return {"schema_version": 1, "units": "pt", "plot_boxes_pt": boxes,
             "element_boxes_pt": outer, "alignment_groups": alignment_groups or [],
-            "exemptions": [], "unmeasured_plot_areas": skipped}
+            "exemptions": [], "unmeasured_plot_areas": skipped,
+            "geometry_basis": "upstream reported native plot margins or alignment targets; check rendered PDF separately"}
 
 
 def _write(path, value):
@@ -59,6 +64,12 @@ def run(config):
                 overrides[key] = requirements[key]
         if "labels" in requirements:
             overrides["labels"] = requirements["labels"]
+        if isinstance(requirements.get("dpi"), dict) and "photo" in requirements["dpi"]:
+            overrides["min_dpi"] = requirements["dpi"]["photo"]
+        # Override upstream DPI rules for this process only when the verified profile supplies them.
+        if journal and isinstance(requirements.get("dpi"), dict) and set(requirements["dpi"]) == {"photo", "combination", "line"}:
+            from fignimble.journals import JOURNALS
+            JOURNALS[journal["key"]] = {**JOURNALS[journal["key"]], "dpi": requirements["dpi"]}
 
     class AdaptedRenderer(Renderer):
         def run_figure(self, file):
@@ -78,17 +89,30 @@ def run(config):
                 props["labels"] = Labels(**lab)
                 fig.style = Style(**props)
                 fig.labels = fig.style.labels
+                fig.props["journal"] = fig.style.journal
             return fig
 
     # Cold cache in temporary directory; no reliance on interactive pickle cache for release builds.
     # The upstream @cached decorator also uses project-local .fignimble/cache; document separately.
+    original_cwd = Path.cwd()
+    try:
+        return _render(config, source, output, journal, profile, overrides, AdaptedRenderer)
+    finally:
+        os.chdir(original_cwd)
+
+
+def _render(config, source, output, journal, profile, overrides, renderer_class):
     with tempfile.TemporaryDirectory(prefix="scifig-fignimble-") as cache:
-        renderer = AdaptedRenderer(str(source.parent), cache=cache)
+        renderer = renderer_class(str(source.parent), cache=cache)
         info = renderer.render(str(source), sprites=False, dark=config["dark"])
         info["scifig"] = {"fignimble_version": metadata.version("fignimble"),
                           "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
                           "journal": journal, "journal_profile": profile,
                           "style_overrides": overrides, "visual_review": "required"}
+        if info.get("thumb") and Path(info["thumb"]).is_file():
+            preview = Path(config["report"]).with_name("fignimble-preview.png")
+            shutil.copyfile(info["thumb"], preview)
+            info["thumb"] = str(preview)
         _write(config["report"], info)
         if info.get("error") or any(e.get("error") for e in info.get("elements", [])):
             raise RuntimeError("Fignimble figure/panel failed; see preflight report")
@@ -103,7 +127,7 @@ def run(config):
             staged = Path(tmp) / output.name
             result = renderer.export(str(source), str(staged), dpi=config["dpi"], dark=config["dark"],
                                      journal=journal["key"] if journal else None)
-            info["scifig"]["export"] = result
+            info["scifig"]["export"] = {**result, "path": str(output), "published": False}
             _write(config["report"], info)
             if not result.get("ok") or any("failed:" in str(w) for w in result.get("warnings", [])):
                 raise RuntimeError("Fignimble export failed; see report")
@@ -112,6 +136,8 @@ def run(config):
             if not staged.is_file() or staged.stat().st_size == 0:
                 raise RuntimeError("Missing or empty Fignimble export")
             staged.replace(output)
+            info["scifig"]["export"]["published"] = True
+            _write(config["report"], info)
     return info
 
 

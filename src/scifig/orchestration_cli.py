@@ -11,6 +11,7 @@ from .derivatives import derive_medium, derive_powerpoint_bundle
 from .figure_set import audit_figure_set, build_figure_set, load_figure_set, write_figure_set
 from .journal import new_journal_profile, validate_journal_profile, write_journal_profile
 from .fignimble_journals import load_presets, resolve_journal_preset
+from .journal_derivatives import derive_journal_set
 from .pptx_native import compose_pptx
 from .text_artifacts import build_text_artifacts, write_text_artifacts
 
@@ -30,6 +31,12 @@ def _parser() -> argparse.ArgumentParser:
     set_init.add_argument("--purpose")
     set_init.add_argument("--output", action="append", default=[], help="figure_id=path; repeat for multiple outputs")
     set_init.add_argument("--out", default=".scifig/figure-set.json")
+    set_adapt = set_sub.add_parser("adapt", help="plan non-destructive journal derivatives of native Fignimble figures")
+    set_adapt.add_argument("manifest")
+    set_adapt.add_argument("--journal", required=True)
+    set_adapt.add_argument("--journal-profile")
+    set_adapt.add_argument("--out-dir", required=True)
+    set_adapt.add_argument("--root", default=".")
     set_audit = set_sub.add_parser("audit")
     set_audit.add_argument("manifest")
     set_audit.add_argument("--root", default=".")
@@ -71,6 +78,9 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str]) -> int:
     args = _parser().parse_args(list(argv))
     if args.command == "set":
+        if args.set_command == "adapt":
+            _print(derive_journal_set(args.manifest, args.journal, args.out_dir, root=args.root, profile_path=args.journal_profile))
+            return 0
         if args.set_command == "init":
             outputs: dict[str, list[str]] = {}
             for token in args.output:

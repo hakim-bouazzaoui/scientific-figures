@@ -55,3 +55,16 @@ def test_optional_native_smoke(tmp_path):
            "report": str(tmp_path/"info.json"), "geometry": str(tmp_path/"geometry.json")}
     run(cfg)
     assert (tmp_path/"fig.pdf").stat().st_size > 0
+
+
+def test_set_adapt_missing_spec_is_not_silent(tmp_path):
+    from scifig.journal_derivatives import derive_journal_set
+    manifest = tmp_path / "set.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "set_id": "paper", "figures": [{"figure_id": "fig1", "contract": "fig1/contract.yaml"}]}))
+    out = tmp_path / "derived"
+    report = derive_journal_set(manifest, "npj Genomic Medicine", out, root=tmp_path)
+    assert report["planned"] == 0
+    assert report["findings"][0]["status"] == "manual-review"
+    assert not (out/"figure-set.json").exists()
+    with pytest.raises(ValueError):
+        derive_journal_set(manifest, "npj Genomic Medicine", out, root=tmp_path)
