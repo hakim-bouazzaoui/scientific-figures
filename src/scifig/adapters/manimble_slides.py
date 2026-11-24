@@ -13,6 +13,82 @@ from typing import Any
 import yaml
 
 from .base import adapter_plan
+from ..assets import load_asset_manifest
+from ..palette import canonical_palette_sha256, load_paper_palette
+from ..qc import sha256_file
+
+
+def _candidate_roots(raw_target: str | Path) -> list[Path]:
+    target = Path(str(raw_target))
+    if not target.exists() and not target.parent.exists():
+        return []
+    base = target.resolve() if target.is_dir() else target.resolve().parent
+    roots: list[Path] = []
+    for candidate in (base, base.parent, base.parent.parent):
+        if candidate not in roots:
+            roots.append(candidate)
+    return roots
+
+
+def _discover_shared_provenance(
+    target_ref: str | Path,
+    options: dict[str, Any],
+) -> dict[str, Any]:
+    roots = _candidate_roots(target_ref)
+
+    palette_file: Path | None = None
+    if options.get("palette_path"):
+        cand = Path(str(options["palette_path"]))
+        if not cand.is_file():
+            raise FileNotFoundError(f"Palette file not found: {cand}")
+        palette_file = cand.resolve()
+    else:
+        for base in roots:
+            cand = base / "paper-palette.yaml"
+            if cand.is_file():
+                palette_file = cand.resolve()
+                break
+
+    palette_record: dict[str, Any] | None = None
+    if palette_file is not None:
+        palette = load_paper_palette(palette_file)
+        palette_record = {
+            "path": str(palette_file),
+            "palette_id": palette["palette_id"],
+            "paper_id": palette["paper_id"],
+            "status": palette["status"],
+            "sha256": canonical_palette_sha256(palette),
+        }
+
+    bc_file: Path | None = None
+    if options.get("biocartoon_manifest"):
+        cand = Path(str(options["biocartoon_manifest"]))
+        if not cand.is_file():
+            raise FileNotFoundError(f"BioCartoon manifest not found: {cand}")
+        bc_file = cand.resolve()
+    else:
+        for base in roots:
+            cand = base / ".scifig" / "assets" / "biocartoon.json"
+            if cand.is_file():
+                bc_file = cand.resolve()
+                break
+
+    bc_record: dict[str, Any] | None = None
+    if bc_file is not None:
+        bc_payload = load_asset_manifest(bc_file)
+        assets = bc_payload.get("assets") or []
+        bc_record = {
+            "path": str(bc_file),
+            "provider": bc_payload.get("provider"),
+            "asset_count": len(assets),
+            "asset_ids": [str(item["id"]) for item in assets if item.get("id")],
+            "sha256": sha256_file(bc_file),
+        }
+
+    return {
+        "paper_palette": palette_record,
+        "biocartoon_manifest": bc_record,
+    }
 
 
 def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
@@ -54,6 +130,7 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
         if fmt == "mp4":
             dependencies.append({"kind": "executable", "name": "ffmpeg"})
 
+    shared_provenance = _discover_shared_provenance(deck or package, options)
     root = Path(out_dir)
     root.mkdir(parents=True, exist_ok=True)
     handoff_path = root / "manimble-handoff.yaml"
@@ -66,6 +143,7 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
         "figure_type": spec["figure_type"],
         "inputs": inputs,
         "output": spec["output"],
+        "shared_provenance": shared_provenance,
         "notes": spec.get("notes", []),
         "rules": [
             "Keep Figure Contracts, scientific data, exclusions, transformations and statistics canonical in scientific-figures.",
@@ -82,6 +160,8 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
         "Manimble is an optional external presentation editor; this adapter does not author or launch the GUI.",
         "Use the GUI to edit a Python deck, package it to .manimble, or export PPTX/Keynote.",
     ]
+    if shared_provenance.get("paper_palette") or shared_provenance.get("biocartoon_manifest"):
+        notes.append("Linked shared paper-palette.yaml and/or BioCartoon asset provenance in manimble-handoff.yaml.")
     if package:
         notes.append("The command converts an already packaged deck; PDF/HTML additionally need Manim Slides installed.")
     else:

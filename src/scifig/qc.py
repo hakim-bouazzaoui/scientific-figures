@@ -169,7 +169,7 @@ def audit_pdf(
     """Audit PDF text extraction, fonts, replacement glyphs, and text collisions."""
 
     try:
-        import fitz
+        import pymupdf
     except ImportError as exc:  # pragma: no cover
         raise RuntimeError(
             "PDF QC requires PyMuPDF; install scientific-figures[qc]"
@@ -189,7 +189,7 @@ def audit_pdf(
             ],
         }
 
-    doc = fitz.open(target)
+    doc = pymupdf.open(target)
     findings: list[dict[str, Any]] = []
     font_records: dict[tuple[int, str], dict[str, Any]] = {}
     collision_boxes: list[
@@ -314,10 +314,10 @@ def audit_pdf(
 
     overlay_written = None
     if qa_overlay_path and collision_boxes:
-        overlay_doc = fitz.open(target)
+        overlay_doc = pymupdf.open(target)
         for page_index, box in collision_boxes:
             page = overlay_doc[page_index]
-            rect = fitz.Rect(*box)
+            rect = pymupdf.Rect(*box)
             annot = page.add_rect_annot(rect)
             annot.set_colors(stroke=(1, 0, 0))
             annot.set_border(width=0.8)

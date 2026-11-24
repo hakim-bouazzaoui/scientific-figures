@@ -83,10 +83,10 @@ def load_figure_set(path: str | Path) -> dict[str, Any]:
 
 def _pdf_typography(path: Path) -> dict[str, Any]:
     try:
-        import fitz
+        import pymupdf
     except ImportError as exc:
         raise RuntimeError("PyMuPDF is required for rendered typography audit") from exc
-    doc = fitz.open(path)
+    doc = pymupdf.open(path)
     fonts: set[str] = set()
     sizes: list[float] = []
     for page in doc:

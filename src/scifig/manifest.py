@@ -13,6 +13,7 @@ from typing import Any, Iterable
 
 from jsonschema import Draft202012Validator
 
+from .assets import load_asset_manifest
 from .contract import canonical_contract_sha256, load_contract
 from .palette import canonical_palette_sha256, load_paper_palette
 from .qc import sha256_file
@@ -75,6 +76,8 @@ def capture_environment(
         "jsonschema",
         "Pillow",
         "PyMuPDF",
+        "fignimble",
+        "biocartoon",
         *extra_packages,
     ]
     package_names = list(dict.fromkeys(package_names))
@@ -83,6 +86,153 @@ def capture_environment(
         "python_implementation": platform.python_implementation(),
         "platform": platform.platform(),
         "packages": package_versions(package_names),
+    }
+
+
+def _dedupe_paths(paths: Iterable[str | Path], root: Path) -> list[Path]:
+    seen: set[Path] = set()
+    ordered: list[Path] = []
+    for raw in paths:
+        resolved = _resolve(raw, root).resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            ordered.append(resolved)
+    return ordered
+
+
+def _resolve_fignimble_report_path(report_ref: str | Path, root: Path) -> Path:
+    candidate = _resolve(report_ref, root)
+    if candidate.is_dir():
+        info_path = candidate / "fignimble-info.json"
+        if not info_path.is_file():
+            raise FileNotFoundError(f"fignimble-info.json not found in {candidate}")
+        return info_path.resolve()
+    if not candidate.is_file():
+        raise FileNotFoundError(f"Fignimble report not found: {report_ref}")
+    payload = json.loads(candidate.read_text(encoding="utf-8"))
+    if isinstance(payload, dict) and payload.get("renderer_id") == "fignimble" and "generated_files" in payload:
+        for gen in payload.get("generated_files") or []:
+            gen_path = _resolve(gen, root)
+            if gen_path.name == "fignimble-run.json" and gen_path.is_file():
+                run_cfg = json.loads(gen_path.read_text(encoding="utf-8"))
+                report_path = run_cfg.get("report")
+                if report_path and Path(report_path).is_file():
+                    return Path(report_path).resolve()
+        sibling = candidate.with_name("fignimble-info.json")
+        if sibling.is_file():
+            return sibling.resolve()
+        raise FileNotFoundError(f"No fignimble-info.json linked from render plan {candidate}")
+    return candidate.resolve()
+
+
+def _extract_fignimble_files(info: dict[str, Any]) -> tuple[list[Path], list[Path]]:
+    code_paths: list[Path] = []
+    image_paths: list[Path] = []
+    figure_file = info.get("file")
+    base_dir = Path(str(figure_file)).resolve().parent if figure_file else Path.cwd()
+    if figure_file:
+        code_paths.append(Path(str(figure_file)))
+
+    def _resolve_elem_path(raw: str | None) -> Path | None:
+        if not raw:
+            return None
+        path = Path(str(raw))
+        return path if path.is_absolute() else (base_dir / path)
+
+    for element in info.get("elements") or []:
+        if not isinstance(element, dict):
+            continue
+        kind = element.get("kind")
+        code_meta = element.get("code") or {}
+        props = element.get("props") or {}
+        raw_path = code_meta.get("file") or props.get("source")
+        elem_path = _resolve_elem_path(raw_path)
+        if elem_path is None:
+            continue
+        if kind == "panel" or (kind == "inset" and elem_path.suffix.lower() == ".py"):
+            code_paths.append(elem_path)
+        elif kind == "image" or (kind == "inset" and elem_path.suffix.lower() != ".py"):
+            image_paths.append(elem_path)
+    return code_paths, image_paths
+
+
+def _looks_like_biocartoon(path: Path) -> bool:
+    if path.suffix.lower() not in {".svg", ".png"}:
+        return False
+    lowered_parts = [part.casefold() for part in path.parts]
+    return any("biocartoon" in part for part in lowered_parts)
+
+
+def _audit_biocartoon_imports(
+    image_paths: list[Path],
+    root: Path,
+    biocartoon_manifest: str | Path | None = None,
+) -> dict[str, Any]:
+    bc_path = (
+        _resolve(biocartoon_manifest, root)
+        if biocartoon_manifest
+        else (root / ".scifig" / "assets" / "biocartoon.json")
+    )
+    manifest_exists = bc_path.is_file()
+    by_path: dict[Path, dict[str, Any]] = {}
+    by_sha: dict[str, dict[str, Any]] = {}
+    if manifest_exists:
+        bc_payload = load_asset_manifest(bc_path)
+        for item in bc_payload.get("assets") or []:
+            local = item.get("local_file")
+            if local:
+                by_path[_resolve(local, root).resolve()] = item
+            digest = item.get("sha256")
+            if isinstance(digest, str) and digest:
+                by_sha[digest] = item
+
+    registered: list[dict[str, Any]] = []
+    unregistered: list[str] = []
+    hash_mismatches: list[dict[str, Any]] = []
+
+    for img in _dedupe_paths(image_paths, root):
+        rel = _relative(img, root)
+        actual_sha = sha256_file(img) if img.is_file() else None
+        matched = by_path.get(img) or (by_sha.get(actual_sha) if actual_sha else None)
+        if matched is not None:
+            expected_sha = matched.get("sha256")
+            sha_ok = bool(actual_sha and expected_sha and actual_sha == expected_sha)
+            registered.append(
+                {
+                    "path": rel,
+                    "id": matched.get("id"),
+                    "license": matched.get("license"),
+                    "credit": matched.get("credit"),
+                    "sha256_match": sha_ok,
+                }
+            )
+            if expected_sha and actual_sha and not sha_ok:
+                hash_mismatches.append(
+                    {
+                        "path": rel,
+                        "id": matched.get("id"),
+                        "expected_sha256": expected_sha,
+                        "actual_sha256": actual_sha,
+                    }
+                )
+        elif _looks_like_biocartoon(img):
+            unregistered.append(rel)
+
+    if unregistered or hash_mismatches:
+        status = "warning"
+    elif registered:
+        status = "ok"
+    else:
+        status = "none"
+
+    return {
+        "status": status,
+        "manifest_path": _relative(bc_path, root) if manifest_exists else None,
+        "manifest_exists": manifest_exists,
+        "imported_images": [_relative(p, root) for p in _dedupe_paths(image_paths, root)],
+        "registered": registered,
+        "unregistered": unregistered,
+        "hash_mismatches": hash_mismatches,
     }
 
 
@@ -98,10 +248,41 @@ def build_figure_manifest(
     command: str | None = None,
     renderer_version: str | None = None,
     extra_packages: Iterable[str] = (),
+    fignimble_report: str | Path | None = None,
+    biocartoon_manifest: str | Path | None = None,
 ) -> dict[str, Any]:
     root = Path(project_root)
     contract_file = _resolve(contract_path, root)
     contract = load_contract(contract_file)
+
+    resolved_inputs: list[str | Path] = list(input_files)
+    resolved_code: list[str | Path] = list(code_files)
+    resolved_outputs: list[str | Path] = list(output_files)
+
+    report_path: Path | None = None
+    if fignimble_report is not None:
+        report_path = _resolve_fignimble_report_path(fignimble_report, root)
+    elif renderer_id == "fignimble":
+        auto_report = contract_file.parent / "fignimble-info.json"
+        if auto_report.is_file():
+            report_path = auto_report.resolve()
+
+    biocartoon_audit: dict[str, Any] | None = None
+    if report_path is not None:
+        info = json.loads(report_path.read_text(encoding="utf-8"))
+        fn_code, fn_images = _extract_fignimble_files(info)
+        resolved_code.extend(fn_code)
+        resolved_inputs.extend(fn_images)
+        if renderer_version is None:
+            scifig_info = info.get("scifig") or {}
+            if scifig_info.get("fignimble_version"):
+                renderer_version = str(scifig_info["fignimble_version"])
+        biocartoon_audit = _audit_biocartoon_imports(
+            fn_images,
+            root,
+            biocartoon_manifest=biocartoon_manifest,
+        )
+
     palette_record = None
     if palette_path:
         resolved_palette = _resolve(palette_path, root)
@@ -114,7 +295,7 @@ def build_figure_manifest(
             "sha256": canonical_palette_sha256(palette),
         }
 
-    return {
+    payload: dict[str, Any] = {
         "schema_version": 1,
         "figure_id": contract["figure_id"],
         "created_at_utc": datetime.now(timezone.utc)
@@ -128,13 +309,17 @@ def build_figure_manifest(
         "renderer": {"id": renderer_id, "version": renderer_version},
         "palette": palette_record,
         "files": {
-            "inputs": _hash_records(input_files, root),
-            "code": _hash_records(code_files, root),
-            "outputs": _hash_records(output_files, root),
+            "inputs": _hash_records(_dedupe_paths(resolved_inputs, root), root),
+            "code": _hash_records(_dedupe_paths(resolved_code, root), root),
+            "outputs": _hash_records(_dedupe_paths(resolved_outputs, root), root),
         },
         "environment": capture_environment(extra_packages),
         "command": command,
     }
+    if report_path is not None:
+        payload["fignimble_report"] = _relative(report_path, root)
+        payload["biocartoon_audit"] = biocartoon_audit
+    return payload
 
 
 def validate_manifest(payload: dict[str, Any]) -> None:

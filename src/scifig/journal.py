@@ -41,7 +41,3 @@ def write_journal_profile(payload: dict[str, Any], path: str | Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return target
-
-
-# Optional Fignimble registry; local extensions use the identical upstream entry shape.
-from .fignimble_journals import resolve_journal_preset  # noqa: E402

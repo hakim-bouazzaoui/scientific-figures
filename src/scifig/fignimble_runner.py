@@ -52,9 +52,12 @@ def run(config):
     from .fignimble_journals import register_extensions
     register_extensions()
     source, output = Path(config["source"]), Path(config["output"])
+    project_dir = Path(config.get("project_dir") or source.parent).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     journal = config.get("journal")
     profile = config.get("journal_profile") or {}
+    palette_cfg = config.get("palette") or None
+    transparent = bool(config.get("transparent", False))
     overrides: dict = {}
     if profile.get("status") == "verified":
         requirements = profile["requirements"]
@@ -71,16 +74,19 @@ def run(config):
             from fignimble.journals import JOURNALS
             JOURNALS[journal["key"]] = {**JOURNALS[journal["key"]], "dpi": requirements["dpi"]}
     explicit_overrides = dict(config.get("style_overrides") or {})
+    explicit_rc = dict(explicit_overrides.pop("rc", {}) or {})
     if "font_size" in explicit_overrides and "size" not in explicit_overrides:
         explicit_overrides["size"] = explicit_overrides.pop("font_size")
     if "labels" in explicit_overrides and isinstance(overrides.get("labels"), dict):
         overrides["labels"] = {**overrides["labels"], **explicit_overrides.pop("labels")}
     overrides.update(explicit_overrides)
+    if explicit_rc:
+        overrides["rc"] = explicit_rc
 
     class AdaptedRenderer(Renderer):
         def run_figure(self, file):
             fig = super().run_figure(file)
-            if journal or overrides or profile.get("status") == "verified":
+            if journal or overrides or profile.get("status") == "verified" or transparent or palette_cfg:
                 old = fig.style
                 props = dict(old.props)
                 props["rc"] = dict(old.rc)
@@ -101,8 +107,17 @@ def run(config):
                 elif profile.get("status") == "verified":
                     # A custom journal must not inherit the previous venue key.
                     props["journal"] = None
+                if palette_cfg and "palette" not in explicit_overrides and palette_cfg.get("semantic"):
+                    props["palette"] = dict(palette_cfg["semantic"])
+                if transparent:
+                    fig.props["background"] = None
+                    props["rc"]["savefig.transparent"] = True
+                    props["rc"]["figure.facecolor"] = "none"
+                    props["rc"]["axes.facecolor"] = "none"
                 lab.update(overrides.get("labels", {}))
-                props.update({k: v for k, v in overrides.items() if k != "labels"})
+                if explicit_rc:
+                    props["rc"].update(explicit_rc)
+                props.update({k: v for k, v in overrides.items() if k not in {"labels", "rc"}})
                 props["labels"] = Labels(**lab)
                 fig.style = Style(**props)
                 fig.labels = fig.style.labels
@@ -110,22 +125,38 @@ def run(config):
             return fig
 
     # Cold cache in temporary directory; no reliance on interactive pickle cache for release builds.
-    # The upstream @cached decorator also uses project-local .fignimble/cache; document separately.
+    # Clean up any newly-created project-local .fignimble cache dir (e.g. from upstream @cached).
     original_cwd = Path.cwd()
+    cache_candidates = list(dict.fromkeys([project_dir / ".fignimble", source.parent.resolve() / ".fignimble"]))
+    existed_before = {path: path.exists() for path in cache_candidates}
     try:
-        return _render(config, source, output, journal, profile, overrides, AdaptedRenderer)
+        return _render(config, source, output, journal, profile, overrides, AdaptedRenderer, project_dir, palette_cfg, transparent)
     finally:
         os.chdir(original_cwd)
+        for cache_dir, existed in existed_before.items():
+            if not existed and cache_dir.exists():
+                shutil.rmtree(cache_dir, ignore_errors=True)
 
 
-def _render(config, source, output, journal, profile, overrides, renderer_class):
+def _render(config, source, output, journal, profile, overrides, renderer_class, project_dir, palette_cfg, transparent):
     with tempfile.TemporaryDirectory(prefix="scifig-fignimble-") as cache:
-        renderer = renderer_class(str(source.parent), cache=cache)
+        renderer = renderer_class(str(project_dir), cache=cache)
         info = renderer.render(str(source), sprites=False, dark=config["dark"])
-        info["scifig"] = {"fignimble_version": metadata.version("fignimble"),
-                          "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-                          "journal": journal, "journal_profile": profile,
-                          "style_overrides": overrides, "visual_review": "required"}
+        scifig_meta = {
+            "fignimble_version": metadata.version("fignimble"),
+            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "journal": journal,
+            "journal_profile": profile,
+            "style_overrides": overrides,
+            "transparent": transparent,
+            "visual_review": "required",
+        }
+        if palette_cfg:
+            scifig_meta["palette_id"] = palette_cfg.get("palette_id")
+            scifig_meta["palette_sha256"] = palette_cfg.get("palette_sha256")
+            if palette_cfg.get("path"):
+                scifig_meta["palette_path"] = palette_cfg["path"]
+        info["scifig"] = scifig_meta
         if info.get("thumb") and Path(info["thumb"]).is_file():
             preview = Path(config["report"]).with_name("fignimble-preview.png")
             shutil.copyfile(info["thumb"], preview)

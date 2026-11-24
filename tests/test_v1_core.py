@@ -144,9 +144,12 @@ def test_cross_figure_palette_binding():
 def test_manifest_detects_drift_and_packages(tmp_path: Path):
     contract = new_contract("fig1", purpose="manuscript", claim="x", figure_type="roc")
     contract_path = save_contract(contract, tmp_path / "contract.yaml")
-    data = tmp_path / "data.tsv"; data.write_text("x\n1\n")
-    code = tmp_path / "plot.py"; code.write_text("print('x')\n")
-    output = tmp_path / "figure.txt"; output.write_text("rendered")
+    data = tmp_path / "data.tsv"
+    data.write_text("x\n1\n")
+    code = tmp_path / "plot.py"
+    code.write_text("print('x')\n")
+    output = tmp_path / "figure.txt"
+    output.write_text("rendered")
     manifest = build_figure_manifest(
         contract_path,
         renderer_id="matplotlib",
@@ -180,7 +183,8 @@ def test_cli_route_contract_writeback(tmp_path: Path):
 
 
 def test_cli_palette_bind_and_crosscheck(tmp_path: Path):
-    palette = palette_payload(); palette["status"] = "frozen"
+    palette = palette_payload()
+    palette["status"] = "frozen"
     palette_path = tmp_path / "palette.yaml"
     palette_path.write_text(yaml.safe_dump(palette, sort_keys=False), encoding="utf-8")
     contract = new_contract("f3", purpose="manuscript", claim="claim", figure_type="roc")
@@ -204,7 +208,8 @@ def test_palette_can_be_thawed_and_evolve(tmp_path: Path):
 
 
 def test_cross_figure_palette_drift_is_advisory_unless_strict():
-    palette = palette_payload(); palette["status"] = "frozen"
+    palette = palette_payload()
+    palette["status"] = "frozen"
     contract = new_contract("fig-drift", purpose="manuscript", claim="x", figure_type="roc")
     contract["style"]["paper_palette_id"] = palette["palette_id"]
     contract["style"]["paper_palette_sha256"] = "0" * 64

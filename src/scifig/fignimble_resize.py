@@ -117,12 +117,14 @@ def resize_literal_source(source: str, width_mm: float, max_height_mm: float | N
                     "limitations": "Native plot sizes rerender; imported artwork and fixed-size annotations require visual/technical QC. Nested layout spacing defaults are not rewritten."}
 
 
-def write_resized_source(source, output, width_mm, max_height_mm=None):
+def write_resized_source(source, output, width_mm, max_height_mm=None, *, allow_different_dir: bool = False):
     src, dst = Path(source).resolve(), Path(output).resolve()
-    if src.suffix != ".py" or dst.suffix != ".py" or src.parent != dst.parent:
+    if src.suffix != ".py" or dst.suffix != ".py" or (not allow_different_dir and src.parent != dst.parent):
         raise ValueError("Use a new sibling .py file to retain the native project and its relative data/assets")
     if dst.exists():
         raise FileExistsError(f"Refusing to overwrite {dst}")
+    if allow_different_dir:
+        dst.parent.mkdir(parents=True, exist_ok=True)
     text, report = resize_literal_source(src.read_text(encoding="utf-8"), width_mm, max_height_mm)
     with dst.open("x", encoding="utf-8") as handle:
         handle.write(text)

@@ -66,6 +66,8 @@ def _placeholder_inputs(template: dict[str, Any], data: str | None) -> dict[str,
         return {"data": data or "REPLACE_WITH_DATA.tsv"}
     if tid.startswith("maf-"):
         return {"maf": data or "REPLACE_WITH_COHORT.maf"}
+    if renderer == "fignimble":
+        return {"figure": data or "fig.py"}
     return {"data": data or "REPLACE_WITH_DATA"}
 
 
@@ -74,6 +76,8 @@ def _default_options(template: dict[str, Any]) -> dict[str, Any]:
     renderer = template["renderer_id"]
     if renderer == "matplotlib":
         return {"template_id": tid, "delimiter": "\t"}
+    if renderer == "fignimble":
+        return {"strict_preflight": False}
     if tid == "genomic-tracks":
         return {"region": "REPLACE_WITH_chr:start-end"}
     if tid == "upset":
@@ -96,6 +100,63 @@ def _default_options(template: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
+def _write_fignimble_scaffold(root: Path, figure_id: str) -> tuple[Path, list[Path]]:
+    panels_dir = root / "panels"
+    panels_dir.mkdir(parents=True, exist_ok=True)
+    panel_a = panels_dir / "panel_a.py"
+    panel_b = panels_dir / "panel_b.py"
+    fig_py = root / "fig.py"
+
+    panel_a.write_text(
+        '"""Panel A scaffold — replace synthetic series with verified analysis outputs."""\n\n'
+        "def draw(fig):\n"
+        "    ax = fig.add_subplot()\n"
+        "    x = [0, 1, 2, 3, 4]\n"
+        "    ax.plot(x, [0.15, 0.35, 0.62, 0.78, 0.91], marker='o', label='Cohort A')\n"
+        "    ax.plot(x, [0.10, 0.24, 0.41, 0.56, 0.69], marker='s', label='Cohort B')\n"
+        "    ax.set(xlabel='Synthetic timepoint', ylabel='Synthetic metric')\n"
+        "    ax.legend()\n",
+        encoding="utf-8",
+    )
+    panel_b.write_text(
+        '"""Panel B scaffold — replace synthetic summary with verified analysis outputs."""\n\n'
+        "def draw(fig):\n"
+        "    ax = fig.add_subplot()\n"
+        "    groups = ['Ctrl', 'Arm 1', 'Arm 2']\n"
+        "    values = [0.42, 0.68, 0.84]\n"
+        "    ax.bar(groups, values)\n"
+        "    ax.set(ylabel='Synthetic score')\n",
+        encoding="utf-8",
+    )
+    fig_py.write_text(
+        f'"""Double-column (180 mm) Fignimble multipanel scaffold for {figure_id}."""\n\n'
+        "from fignimble import Figure, Labels, Panel, Row, Style\n\n"
+        "fig = Figure(\n"
+        "    width=180,\n"
+        "    height=90,\n"
+        "    style=Style(\n"
+        '        font="DejaVu Sans",\n'
+        "        size=8,\n"
+        "        linewidth=0.8,\n"
+        '        labels=Labels(format="{})"),\n'
+        "    ),\n"
+        ")\n"
+        "fig.layout(\n"
+        "    Row(\n"
+        '        Panel("panels/panel_a.py"),\n'
+        '        Panel("panels/panel_b.py"),\n'
+        "    ),\n"
+        "    x=5,\n"
+        "    y=6,\n"
+        "    w=170,\n"
+        "    h=78,\n"
+        "    gap=8,\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    return fig_py, [panel_a, panel_b]
+
+
 def init_template(
     template_id: str,
     figure_id: str,
@@ -105,7 +166,7 @@ def init_template(
     claim: str = "REPLACE_WITH_MAIN_SCIENTIFIC_CLAIM",
     results_question: str | None = None,
     data: str | None = None,
-) -> dict[str, str]:
+) -> dict[str, Any]:
     template = get_template(template_id)
     root = Path(out_dir)
     root.mkdir(parents=True, exist_ok=True)
@@ -136,11 +197,19 @@ def init_template(
     contract.setdefault("provenance", {})["template_id"] = template_id
     contract_path = save_contract(contract, root / "contract.yaml")
 
+    inputs = _placeholder_inputs(template, data)
+    extra_result: dict[str, Any] = {}
+    if renderer == "fignimble":
+        fig_py, panel_paths = _write_fignimble_scaffold(root, figure_id)
+        inputs = {"figure": str(fig_py)}
+        extra_result["figure"] = str(fig_py)
+        extra_result["panels"] = [str(p) for p in panel_paths]
+
     render_spec = {
         "schema_version": 1,
         "renderer_id": renderer,
         "figure_type": template["figure_type"],
-        "inputs": _placeholder_inputs(template, data),
+        "inputs": inputs,
         "output": {
             "path": str(output_path),
             "width_in": defaults.get("width_in"),
@@ -184,4 +253,5 @@ def init_template(
         "render_spec": str(render_path),
         "metadata": str(metadata_path),
         "readme": str(readme),
+        **extra_result,
     }

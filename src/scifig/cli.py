@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import json
 import sys
 from pathlib import Path
@@ -32,6 +33,7 @@ from .manifest import (
     package_figure,
     write_manifest,
 )
+from .orchestration_cli import register_orchestration_subparsers
 from .palette import (
     audit_palette_contracts,
     audit_palette_lock,
@@ -43,6 +45,7 @@ from .palette import (
 from .qc import audit_accessibility_contract, audit_color_set, audit_outputs, findings_summary, write_audit_report
 from .registry import route_renderer
 from .render_spec import RenderSpecValidationError, load_render_spec
+from .templates import get_template, init_template, list_templates
 
 
 def _json_print(payload: Any) -> None:
@@ -198,6 +201,8 @@ def _cmd_manifest(args: argparse.Namespace) -> int:
         command=args.command,
         renderer_version=args.renderer_version,
         extra_packages=args.package,
+        fignimble_report=args.fignimble_report,
+        biocartoon_manifest=args.biocartoon_manifest,
     )
     target = Path(args.write) if args.write else Path(".scifig") / "figures" / payload["figure_id"] / "manifest.json"
     write_manifest(payload, target)
@@ -218,8 +223,52 @@ def _cmd_package(args: argparse.Namespace) -> int:
     return 0
 
 
+def _resolve_contract_palette(
+    contract: dict[str, Any],
+    contract_path: str | Path,
+    *,
+    cwd: str | Path | None = None,
+) -> Path | None:
+    style = contract.get("style") or {}
+    if not isinstance(style, dict):
+        return None
+    ref = style.get("paper_palette")
+    palette_id = style.get("paper_palette_id")
+    if not ref and not palette_id:
+        return None
+    contract_dir = Path(contract_path).resolve().parent
+    project_root = Path(cwd).resolve() if cwd else Path.cwd().resolve()
+    search_dirs: list[Path] = []
+    for base in (
+        contract_dir,
+        project_root,
+        *list(contract_dir.parents)[:3],
+    ):
+        if base not in search_dirs:
+            search_dirs.append(base)
+    if ref:
+        raw = Path(str(ref))
+        candidates = [raw] if raw.is_absolute() else [*(base / raw for base in search_dirs), raw]
+        for candidate in candidates:
+            if candidate.is_file():
+                return candidate.resolve()
+    for base in search_dirs:
+        candidate = base / "paper-palette.yaml"
+        if not candidate.is_file():
+            continue
+        if palette_id:
+            try:
+                loaded = load_paper_palette(candidate)
+            except (ValueError, TypeError):
+                continue
+            if loaded.get("palette_id") != palette_id:
+                continue
+        return candidate.resolve()
+    return None
+
+
 def _cmd_render(args: argparse.Namespace) -> int:
-    spec = load_render_spec(args.spec)
+    spec = deepcopy(load_render_spec(args.spec))
     if args.contract:
         contract = load_contract(args.contract)
         selected = (contract.get("renderer") or {}).get("selected")
@@ -228,6 +277,11 @@ def _cmd_render(args: argparse.Namespace) -> int:
                 f"render spec renderer {spec['renderer_id']!r} differs from contract-selected renderer {selected!r}; "
                 "use --allow-renderer-override only for a deliberate exception"
             )
+        options = spec.setdefault("options", {})
+        if not options.get("palette_path"):
+            bound_palette = _resolve_contract_palette(contract, args.contract, cwd=args.cwd)
+            if bound_palette is not None:
+                options["palette_path"] = str(bound_palette)
     out_dir = Path(args.out_dir) if args.out_dir else Path(".scifig") / "render-plans" / Path(args.spec).stem
     plan = plan_adapter(spec, out_dir)
     plan_path = Path(args.plan_out) if args.plan_out else out_dir / "adapter-plan.json"
@@ -236,6 +290,33 @@ def _cmd_render(args: argparse.Namespace) -> int:
     if args.execute:
         result = execute_adapter_plan(plan, cwd=args.cwd, timeout=args.timeout)
         result["plan"] = str(plan_path)
+    _json_print(result)
+    return 0
+
+
+def _cmd_template(args: argparse.Namespace) -> int:
+    if args.template_command == "list":
+        _json_print(
+            {
+                "templates": list_templates(
+                    category=args.category,
+                    status=args.status,
+                )
+            }
+        )
+        return 0
+    if args.template_command == "show":
+        _json_print(get_template(args.template_id))
+        return 0
+    result = init_template(
+        args.template_id,
+        args.figure_id,
+        args.out_dir,
+        purpose=args.purpose,
+        claim=args.claim,
+        results_question=args.results_question,
+        data=args.data,
+    )
     _json_print(result)
     return 0
 
@@ -434,6 +515,8 @@ def build_parser() -> argparse.ArgumentParser:
     manifest.add_argument("--output", action="append", default=[])
     manifest.add_argument("--package", action="append", default=[])
     manifest.add_argument("--command")
+    manifest.add_argument("--fignimble-report", help="Fignimble info JSON, render plan JSON, or plan directory")
+    manifest.add_argument("--biocartoon-manifest", help="BioCartoon asset manifest path (default: .scifig/assets/biocartoon.json)")
     manifest.add_argument("--project-root", default=".")
     manifest.add_argument("--write")
     manifest.set_defaults(func=_cmd_manifest)
@@ -449,6 +532,44 @@ def build_parser() -> argparse.ArgumentParser:
     package.add_argument("--out", required=True)
     package.add_argument("--project-root", default=".")
     package.set_defaults(func=_cmd_package)
+
+    template = sub.add_parser("template", help="reusable scientific figure templates")
+    template_sub = template.add_subparsers(dest="template_command", required=True)
+    template_list = template_sub.add_parser("list", help="list available templates")
+    template_list.add_argument("--category")
+    template_list.add_argument(
+        "--status",
+        choices=["ready", "adapter-ready", "scaffold-only"],
+    )
+    template_list.set_defaults(func=_cmd_template)
+    template_show = template_sub.add_parser("show", help="show one template contract")
+    template_show.add_argument("template_id")
+    template_show.set_defaults(func=_cmd_template)
+    template_init = template_sub.add_parser("init", help="create contract + render spec scaffold")
+    template_init.add_argument("template_id")
+    template_init.add_argument("figure_id")
+    template_init.add_argument("--out-dir", required=True)
+    template_init.add_argument(
+        "--purpose",
+        default="manuscript",
+        choices=[
+            "manuscript",
+            "slides",
+            "poster",
+            "web",
+            "report",
+            "exploratory",
+        ],
+    )
+    template_init.add_argument(
+        "--claim",
+        default="REPLACE_WITH_MAIN_SCIENTIFIC_CLAIM",
+    )
+    template_init.add_argument("--results-question")
+    template_init.add_argument("--data")
+    template_init.set_defaults(func=_cmd_template)
+
+    register_orchestration_subparsers(sub)
     return parser
 
 
@@ -457,7 +578,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
-    except (KeyError, ValueError, TypeError, RuntimeError, ContractValidationError, RenderSpecValidationError) as exc:
+    except (
+        FileNotFoundError,
+        KeyError,
+        ValueError,
+        TypeError,
+        RuntimeError,
+        ContractValidationError,
+        RenderSpecValidationError,
+    ) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
