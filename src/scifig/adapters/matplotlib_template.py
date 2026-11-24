@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -93,7 +94,7 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
         renderer_id="matplotlib",
         figure_type=str(spec["figure_type"]),
         output_path=output,
-        command=["python", str(script)],
+        command=[sys.executable, str(script)],
         generated_files=[script],
         dependencies=[],
         notes=[

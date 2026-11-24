@@ -34,8 +34,8 @@ def geometry_from_info(info, panel_ids=None, alignment_groups=None):
         if not margins or (e.get("props") or {}).get("rotation") or e.get("kind") == "image":
             skipped.append(pid)
             continue
-        l, t, r, b = map(float, margins)
-        boxes[pid] = [(x+l)*scale, (height-y-h+b)*scale, (x+w-r)*scale, (height-y-t)*scale]
+        left, top, right, bottom = map(float, margins)
+        boxes[pid] = [(x + left) * scale, (height - y - h + bottom) * scale, (x + w - right) * scale, (height - y - top) * scale]
     return {"schema_version": 1, "units": "pt", "plot_boxes_pt": boxes,
             "element_boxes_pt": outer, "alignment_groups": alignment_groups or [],
             "exemptions": [], "unmeasured_plot_areas": skipped,
@@ -55,21 +55,27 @@ def run(config):
     output.parent.mkdir(parents=True, exist_ok=True)
     journal = config.get("journal")
     profile = config.get("journal_profile") or {}
-    overrides = dict(config.get("style_overrides") or {})
+    overrides: dict = {}
     if profile.get("status") == "verified":
         requirements = profile["requirements"]
         # Only upstream-shaped typography fields are applied, other requirements remain audit obligations.
         for key, target in (("font", "font"), ("font_size", "size"), ("min_font", "min_font"), ("linewidth", "linewidth")):
             if key in requirements:
-                overrides[key] = requirements[key]
+                overrides[target] = requirements[key]
         if "labels" in requirements:
-            overrides["labels"] = requirements["labels"]
+            overrides["labels"] = dict(requirements["labels"])
         if isinstance(requirements.get("dpi"), dict) and "photo" in requirements["dpi"]:
             overrides["min_dpi"] = requirements["dpi"]["photo"]
         # Override upstream DPI rules for this process only when the verified profile supplies them.
         if journal and isinstance(requirements.get("dpi"), dict) and set(requirements["dpi"]) == {"photo", "combination", "line"}:
             from fignimble.journals import JOURNALS
             JOURNALS[journal["key"]] = {**JOURNALS[journal["key"]], "dpi": requirements["dpi"]}
+    explicit_overrides = dict(config.get("style_overrides") or {})
+    if "font_size" in explicit_overrides and "size" not in explicit_overrides:
+        explicit_overrides["size"] = explicit_overrides.pop("font_size")
+    if "labels" in explicit_overrides and isinstance(overrides.get("labels"), dict):
+        overrides["labels"] = {**overrides["labels"], **explicit_overrides.pop("labels")}
+    overrides.update(explicit_overrides)
 
     class AdaptedRenderer(Renderer):
         def run_figure(self, file):
@@ -155,7 +161,9 @@ def _render(config, source, output, journal, profile, overrides, renderer_class)
                     doc[0].get_pixmap(dpi=200, alpha=False).save(preview)
                 snapshot_result = {"path": str(preview), "basis": "actual staged PDF"}
             else:
-                snapshot_result = renderer.export(str(source), str(preview), dpi=200, dark=config["dark"])
+                snapshot_result = renderer.export(
+                    str(source), str(preview), dpi=200, dark=config["dark"], journal=journal["key"] if journal else None
+                )
                 if any("failed:" in str(w) for w in snapshot_result.get("warnings", [])):
                     raise RuntimeError("Fignimble preview contains a failed panel")
             info["scifig"]["snapshot"] = snapshot_result
