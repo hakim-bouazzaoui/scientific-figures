@@ -67,3 +67,5 @@ The existing set entry may contain render_spec; otherwise the planner looks for 
 ## Reproducibility and safety
 
 Keep original contracts, scripts, data hashes, palette snapshots, output and info/geometry artifacts. Use existing scifig manifests/repro-check. Fignimble's interactive cache uses file modification metadata; adapter uses an isolated renderer cache, but upstream @cached functions may still read project-local pickle caches. Before release, review/delete or isolate that cache explicitly; never load untrusted project code or caches. SSH editor mirrors some small files, so do not open hospital patient data remotely without authorization and approved export staging. No silent installs, no new CI workflow, no automatic approval of warnings, and no statistical changes as part of restyling.
+
+Extended engine and visual acceptance testing is tracked temporarily in the roadmap. The implementation is not a certification of journal compliance; check actual outputs before submission.

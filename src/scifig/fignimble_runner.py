@@ -1,6 +1,6 @@
 """Isolated trusted-code Fignimble rendering and machine-readable QC.
 
-Tested API target: upstream 0.3.2. No imports of Fignimble during ordinary scifig use.
+Inspected API target: upstream 0.3.2. No imports of Fignimble during ordinary scifig use.
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def run(config):
     class AdaptedRenderer(Renderer):
         def run_figure(self, file):
             fig = super().run_figure(file)
-            if journal or overrides:
+            if journal or overrides or profile.get("status") == "verified":
                 old = fig.style
                 props = dict(old.props)
                 props["rc"] = dict(old.rc)
@@ -92,6 +92,9 @@ def run(config):
                     props.update(font=j["font"], size=j["font_size"], min_font=j["min_font"],
                                  journal=journal["key"], min_dpi=j["dpi"]["photo"])
                     lab.update(j["labels"])
+                elif profile.get("status") == "verified":
+                    # A custom journal must not inherit the previous venue key.
+                    props["journal"] = None
                 lab.update(overrides.get("labels", {}))
                 props.update({k: v for k, v in overrides.items() if k != "labels"})
                 props["labels"] = Labels(**lab)

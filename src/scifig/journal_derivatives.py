@@ -79,6 +79,8 @@ def derive_journal_set(manifest, journal, out_dir, *, root=".", profile_path=Non
         spec["output"]["path"] = str(folder / ("figure" + Path(spec["output"]["path"]).suffix))
         spec.setdefault("provenance", {}).update(derived_from_render_spec=str(spec_path),
                                                 original_source_sha256=_hash(original))
+        contract.setdefault("target", {}).update(journal=name, journal_profile_status=profile["status"] if profile else "estimated")
+        contract.setdefault("style", {})["journal_profile"] = str(profile_path) if profile_path else None
         contract.setdefault("provenance", {}).update(derived_from_contract=str(contract_path),
                                                      derivative_policy="same scientific content; journal-specific presentation")
         prepared.append((fid, folder, contract, spec, entry))

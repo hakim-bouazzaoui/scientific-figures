@@ -86,3 +86,26 @@ def test_literal_resize_is_non_destructive(tmp_path):
         write_resized_source(src, dst, 90)
     with pytest.raises(ValueError):
         resize_literal_source(source.replace("x=10", "x=variable"), 90)
+
+
+def test_set_adapt_updates_target_without_mutating_original(tmp_path):
+    from scifig.journal_derivatives import derive_journal_set
+    from scifig.contract import save_contract, load_contract
+    from scifig.render_spec import save_render_spec
+    original = {"schema_version": 1, "figure_id": "fig1", "purpose": "manuscript",
+                "claim": {"main": "Synthetic test"}, "target": {"journal": "Nature"},
+                "renderer": {"selected": "fignimble"}, "outputs": ["pdf"]}
+    cp = save_contract(original, tmp_path/"fig1"/"contract.yaml")
+    source = tmp_path/"native.py"
+    source.write_text("# native figure source\n")
+    save_render_spec({"schema_version": 1, "renderer_id": "fignimble", "figure_type": "multipanel",
+                      "inputs": {"figure": str(source)}, "output": {"path": "original.pdf"}}, tmp_path/"fig1"/"render.yaml")
+    manifest = tmp_path/"set.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "set_id": "paper", "figures": [{"figure_id": "fig1", "contract": str(cp)}]}))
+    report = derive_journal_set(manifest, "npj Genomic Medicine", tmp_path/"derived", root=tmp_path)
+    assert report["planned"] == 1
+    derived = load_contract(tmp_path/"derived"/"fig1"/"contract.yaml")
+    assert derived["target"]["journal"] == "npj Genomic Medicine"
+    assert derived["target"]["journal_profile_status"] == "estimated"
+    assert derived["claim"] == original["claim"]
+    assert load_contract(cp)["target"]["journal"] == "Nature"
