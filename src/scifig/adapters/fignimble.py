@@ -13,7 +13,7 @@ from ..fignimble_journals import resolve_journal_preset
 def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
     inputs = spec.get("inputs") or {}
     options = spec.get("options") or {}
-    source = Path(inputs.get("figure", "")).resolve()
+    source = Path(inputs.get("figure") or "").resolve()
     if source.suffix != ".py" or not source.is_file():
         raise ValueError("Fignimble requires inputs.figure: an existing trusted native Python figure file")
     output = Path(spec["output"]["path"]).resolve()

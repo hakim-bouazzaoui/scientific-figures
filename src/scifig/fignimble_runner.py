@@ -137,6 +137,10 @@ def _render(config, source, output, journal, profile, overrides, renderer_class)
                 raise RuntimeError("Missing or empty Fignimble export")
             staged.replace(output)
             info["scifig"]["export"]["published"] = True
+            # Keep a full-figure review snapshot for visual agents, not merely the thumbnail.
+            preview = Path(config["report"]).with_name("fignimble-snapshot.png")
+            snapshot_result = renderer.export(str(source), str(preview), dpi=200, dark=config["dark"])
+            info["scifig"]["snapshot"] = snapshot_result
             _write(config["report"], info)
     return info
 

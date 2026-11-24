@@ -12,6 +12,7 @@ from .figure_set import audit_figure_set, build_figure_set, load_figure_set, wri
 from .journal import new_journal_profile, validate_journal_profile, write_journal_profile
 from .fignimble_journals import load_presets, resolve_journal_preset
 from .journal_derivatives import derive_journal_set
+from .fignimble_resize import write_resized_source
 from .pptx_native import compose_pptx
 from .text_artifacts import build_text_artifacts, write_text_artifacts
 
@@ -62,6 +63,11 @@ def _parser() -> argparse.ArgumentParser:
     journal_resolve = journal_sub.add_parser("resolve", help="resolve a preset without claiming verification")
     journal_resolve.add_argument("journal")
     journal_resolve.add_argument("--out")
+    journal_resize = journal_sub.add_parser("resize", help="make a new native source with explicit proportional geometry")
+    journal_resize.add_argument("figure")
+    journal_resize.add_argument("--width-mm", type=float, required=True)
+    journal_resize.add_argument("--max-height-mm", type=float)
+    journal_resize.add_argument("--out", required=True)
     journal_init = journal_sub.add_parser("init")
     journal_init.add_argument("journal")
     journal_init.add_argument("--out", required=True)
@@ -118,6 +124,9 @@ def main(argv: Sequence[str]) -> int:
         _print({"pptx": str(target)})
         return 0
     if args.command == "journal":
+        if args.journal_command == "resize":
+            _print(write_resized_source(args.figure, args.out, args.width_mm, args.max_height_mm))
+            return 0
         if args.journal_command == "list":
             _print(load_presets())
             return 0

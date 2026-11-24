@@ -68,3 +68,20 @@ def test_set_adapt_missing_spec_is_not_silent(tmp_path):
     assert not (out/"figure-set.json").exists()
     with pytest.raises(ValueError):
         derive_journal_set(manifest, "npj Genomic Medicine", out, root=tmp_path)
+
+
+def test_literal_resize_is_non_destructive(tmp_path):
+    from scifig.fignimble_resize import write_resized_source, resize_literal_source
+    source = "from fignimble import Figure\nfig = Figure(width=180, height=100)\nfig.panel('p.py', x=10, y=20, w=80, h=60)\nfig.text('µm', x=20, y=90, size=8)\n"
+    src = tmp_path/"fig.py"
+    src.write_text(source)
+    dst = tmp_path/"fig_new.py"
+    result = write_resized_source(src, dst, 90)
+    assert result["derived_mm"] == [90, 50]
+    assert "x=5, y=10, w=40, h=30" in dst.read_text()
+    assert "size=8" in dst.read_text()
+    assert src.read_text() == source
+    with pytest.raises(FileExistsError):
+        write_resized_source(src, dst, 90)
+    with pytest.raises(ValueError):
+        resize_literal_source(source.replace("x=10", "x=variable"), 90)

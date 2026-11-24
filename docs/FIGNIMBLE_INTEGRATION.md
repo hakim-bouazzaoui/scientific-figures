@@ -41,7 +41,7 @@ Review official instructions again for the article type, revision stage and subm
 
 Duplicate only the editable figure source and style for a persistent editorial variant, keeping panel code/data unchanged. For a quick render override use options.journal plus optional options.journal_profile, and options.style_overrides (Style fields and a labels mapping). Verified profile typography fields font, font_size, min_font, linewidth, labels override the preset; other requirements need explicit review. Style is applied in memory, preserving semantic palette and geometry by default. The source is not changed. For persistent editable GUI variants, explicitly author the same settings into a new style.py and new native figure, and register local presets through `scifig.fignimble_journals.register_extensions()` if scifig is available in the editor environment. Unknown journal: use an explicit verified style override rather than falsely assigning another journal.
 
-Compare original physical dimensions to the target. Set output.width_in/height_in as explicit expectations; mismatch stops rendering. If adjustment is required, edit the derivative's native literal geometry or Design weights, preserve panel roles/proportions and rerender; never blindly stretch. Update output path, caption labels and manuscript references deliberately. Bulk adaptation: use the new plan-only command below; existing non-Fignimble figures are listed for manual review rather than silently converted. The derivative contract/spec pairs refer to the original native source, so data and layout are preserved. Review each resulting spec, author any necessary native layout derivative, then run each render with --execute and audit the derivative set. A general automatic rewrite of arbitrary Python layouts and automatic web verification are not implemented; the agent handles these tasks with review.
+Compare original physical dimensions to the target. Set output.width_in/height_in as explicit expectations; mismatch stops rendering. If adjustment is required, edit the derivative's native literal geometry or Design weights, preserve panel roles/proportions and rerender; never blindly stretch. Update output path, caption labels and manuscript references deliberately. Bulk adaptation: use the new plan-only command below; existing non-Fignimble figures are listed for manual review rather than silently converted. The derivative contract/spec pairs refer to the original native source, so data and layout are preserved. Review each resulting spec, author any necessary native layout derivative, then run each render with --execute and audit the derivative set. For simple native literal layouts, the explicit resize command below generates a new sibling Python source without executing it. A general automatic rewrite of arbitrary Python layouts and automatic web verification are not implemented; the agent handles these tasks with review.
 
 ```bash
 scifig set adapt .scifig/figure-set.json --journal 'npj Genomic Medicine' --out-dir derivatives/npj-genmed
@@ -49,6 +49,14 @@ scifig set adapt .scifig/figure-set.json --journal 'npj Genomic Medicine' --out-
 scifig render derivatives/npj-genmed/fig1/render.yaml --contract derivatives/npj-genmed/fig1/contract.yaml --out-dir derivatives/npj-genmed/fig1/qc --execute
 scifig set audit derivatives/npj-genmed/figure-set.json
 ```
+
+When target dimensions genuinely require it, use a new sibling source (relative panel/data paths stay valid):
+
+```bash
+scifig journal resize fig1.py --width-mm 180 --max-height-mm 220 --out fig1_npj.py
+```
+
+This is an opt-in proportional layout change, not a blanket requirement: it changes physical literal coordinates, not fonts/lines in points, scale bar lengths, data or statistical definitions. It refuses unsupported dynamic/complex calls rather than guess; advanced layouts and nested spacing can require manual editing. Update the derivative spec to refer to the new source and matching dimensions. Never replace the original. The target numbers above are illustrative, not verified npj requirements.
 
 The existing set entry may contain render_spec; otherwise the planner looks for render.yaml beside contract.yaml. Paths are resolved relative to --root (default current directory). It refuses a nonempty derivative output directory.
 
