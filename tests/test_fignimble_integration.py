@@ -19,6 +19,7 @@ def test_priority_and_fallback():
 def test_npj_preset_shape_and_status():
     p = resolve_journal_preset("npj Genomic Medicine")
     assert p["status"] == "estimated"
+    assert p["documented_guidance"]["requirements"]["multipanel_single_page"] is True
     assert p["preset"]["labels"]["format"] == "{})"
     assert set(p["preset"]["dpi"]) == {"photo", "combination", "line"}
     assert resolve_journal_preset("npj oncology")["key"] == "npj-precision-oncology"

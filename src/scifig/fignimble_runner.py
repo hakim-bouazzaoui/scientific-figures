@@ -78,6 +78,14 @@ def run(config):
                 old = fig.style
                 props = dict(old.props)
                 props["rc"] = dict(old.rc)
+                # A journal derivative must not silently keep conflicting rc font/line defaults.
+                # Panel-specific explicit artist settings remain untouched and require final audit.
+                if journal or profile.get("status") == "verified":
+                    typography_keys = {"font.family", "font.sans-serif", "font.size", "axes.titlesize",
+                                       "axes.labelsize", "xtick.labelsize", "ytick.labelsize",
+                                       "legend.fontsize", "figure.titlesize", "axes.linewidth",
+                                       "lines.linewidth", "patch.linewidth", "xtick.major.width", "ytick.major.width"}
+                    props["rc"] = {k: v for k, v in props["rc"].items() if k not in typography_keys}
                 lab = dict(fig.labels.props)
                 if journal:
                     j = journal["preset"]
@@ -135,12 +143,21 @@ def _render(config, source, output, journal, profile, overrides, renderer_class)
                 raise RuntimeError("Strict Fignimble export warnings; see report")
             if not staged.is_file() or staged.stat().st_size == 0:
                 raise RuntimeError("Missing or empty Fignimble export")
+            # Keep a full-figure review snapshot. For PDF use the actual staged export,
+            # avoiding an independent render with potentially different random state.
+            preview = Path(config["report"]).with_name("fignimble-snapshot.png")
+            if staged.suffix.lower() == ".pdf":
+                import pymupdf
+                with pymupdf.open(staged) as doc:
+                    doc[0].get_pixmap(dpi=200, alpha=False).save(preview)
+                snapshot_result = {"path": str(preview), "basis": "actual staged PDF"}
+            else:
+                snapshot_result = renderer.export(str(source), str(preview), dpi=200, dark=config["dark"])
+                if any("failed:" in str(w) for w in snapshot_result.get("warnings", [])):
+                    raise RuntimeError("Fignimble preview contains a failed panel")
+            info["scifig"]["snapshot"] = snapshot_result
             staged.replace(output)
             info["scifig"]["export"]["published"] = True
-            # Keep a full-figure review snapshot for visual agents, not merely the thumbnail.
-            preview = Path(config["report"]).with_name("fignimble-snapshot.png")
-            snapshot_result = renderer.export(str(source), str(preview), dpi=200, dark=config["dark"])
-            info["scifig"]["snapshot"] = snapshot_result
             _write(config["report"], info)
     return info
 

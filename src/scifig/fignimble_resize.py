@@ -83,6 +83,12 @@ def resize_literal_source(source: str, width_mm: float, max_height_mm: float | N
     replace(dims["width"])
     replace(dims["height"])
     top_calls = {id(n.value) for n in tree.body if isinstance(n, (ast.Expr, ast.Assign)) and isinstance(n.value, ast.Call)}
+    allowed_receivers = {id(n.func.value) for n in ast.walk(tree) if isinstance(n, ast.Call) and
+                         isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) and
+                         n.func.value.id == fig_name and id(n) in top_calls}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == fig_name and id(node) not in allowed_receivers and node is not ctor.targets[0]:
+            raise ValueError("Indirect figure mutation or reference; resize this source manually")
     for n in ast.walk(tree):
         if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                 and isinstance(n.func.value, ast.Name) and n.func.value.id == fig_name):

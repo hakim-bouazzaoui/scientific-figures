@@ -39,8 +39,10 @@ def resolve_journal_preset(name: str) -> dict[str, Any]:
         version = metadata.version("fignimble")
     except metadata.PackageNotFoundError:
         version = None
+    documented = resource_json("npj_documented_guidance.json").get(key)
     return {"key": key, "preset": preset, "fignimble_version": version,
-            "status": "estimated", "verification_required": True}
+            "status": "estimated", "verification_required": True,
+            "documented_guidance": documented}
 
 
 def register_extensions() -> None:

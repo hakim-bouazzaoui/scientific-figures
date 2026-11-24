@@ -146,3 +146,5 @@ Use [Fignimble](https://pachterlab.github.io/Fignimble/) first for manuscript mu
 For an article-wide non-destructive journal adaptation plan: `scifig set adapt .scifig/figure-set.json --journal 'npj Genomic Medicine' --out-dir derivatives/npj-genmed`. Review and render the new specs; existing specialized figures are explicitly listed for review. No original source is overwritten.
 
 For a supported literal native layout, `scifig journal resize fig1.py --width-mm 180 --out fig1_variant.py` creates a new editable source with proportional panel geometry and unchanged point sizes. Width is explicit, not automatically inferred from an unverified journal preset.
+
+For new journals keep the exact upstream-shaped preset entries in `src/scifig/resources/fignimble_journals.json`; add source-specific verified facts separately using the existing journal profile workflow. Do not label estimated numeric defaults as journal obligations.

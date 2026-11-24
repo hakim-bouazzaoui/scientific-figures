@@ -135,7 +135,8 @@ def main(argv: Sequence[str]) -> int:
             if args.out:
                 profile = new_journal_profile(resolved["preset"]["name"])
                 profile["fignimble"] = resolved
-                profile["requirements"] = resolved["preset"]
+                # Keep documented field-level guidance separate from provisional rendering defaults.
+                profile["requirements"] = (resolved.get("documented_guidance") or {}).get("requirements", {})
                 write_journal_profile(profile, args.out)
             _print(resolved)
             return 0
