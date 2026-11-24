@@ -297,6 +297,35 @@
       "adapter_status": "available",
       "adapter_mode": "gui-handoff-or-package-conversion",
       "notes": "MacOS 13+ app handles authoring and PPTX/Keynote export. The manimbler CLI converts packaged .manimble decks to MP4, PDF or HTML only. No silent installs."
+    },
+    {
+      "id": "fignimble",
+      "kind": "python-composer-and-macos-editor",
+      "status": "external-optional",
+      "figure_types": [
+        "multipanel",
+        "mixed-media-multipanel",
+        "journal-composite"
+      ],
+      "default_outputs": [
+        "pdf",
+        "svg",
+        "png",
+        "tiff"
+      ],
+      "style_control": "physical-mm-native-panels-and-vector-import",
+      "license": "BSD-2-Clause",
+      "qc_hooks": [
+        "preflight",
+        "render",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.fignimble",
+      "adapter_status": "available",
+      "adapter_mode": "headless-composition",
+      "notes": "Preferred for manuscript composites; retain specialized panel renderers. Optional, no silent installation."
     }
   ]
 }

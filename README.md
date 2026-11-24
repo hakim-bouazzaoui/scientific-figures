@@ -137,3 +137,8 @@ scifig derive \
 ```
 
 See [`docs/CLI.md`](docs/CLI.md) for the complete workflow and [`docs/QC.md`](docs/QC.md) for the meaning and limitations of each automated gate.
+
+
+## Fignimble: preferred multipanel composer
+
+Use [Fignimble](https://pachterlab.github.io/Fignimble/) first for manuscript multipanel and mixed-media composition; preserve Matplotlib, R/Bioconductor, SVG/Draw.io, BioCartoon and genomic renderers as panel producers. Simple plots and specialized stand-alone figures retain their existing routes. The dependency is optional. Read [Fignimble workflow](docs/FIGNIMBLE_INTEGRATION.md) before authoring, adapting or exporting. Use a verified journal profile rather than assuming an upstream preset is a current mandate. Never overwrite existing scientific sources or silently relabel manuscript references.

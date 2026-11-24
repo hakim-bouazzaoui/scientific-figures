@@ -1,0 +1,48 @@
+# Fignimble workflow
+
+Fignimble is the preferred **composer** for manuscript multipanel and heterogeneous figures, not a replacement for scientific panel renderers. Keep the Figure Contract, source data, analysis scripts, semantic palette, assets and manifest canonical. The native Python figure is the editable composition. Keep simple/specialized standalone routes unchanged.
+
+Upstream: https://github.com/pachterlab/Fignimble and https://pachterlab.github.io/Fignimble/. Optional Python engine (API target 0.3.2), macOS editor optional; Linux headless. Install explicitly into the same environment as scifig, e.g. install from a reviewed pinned upstream commit/tag; do not silently install or follow moving main for a final build. Record the actual version/commit, dependency lock, fonts and OS. Do not redistribute PyMuPDF without checking its licensing terms.
+
+## Native projects
+
+Keep fig1.py, style.py, panels/*.py, images/, requirements/lock and data references together. A panel function receives a Matplotlib Figure (`def draw(fig): ax = fig.add_subplot()`); do not create a second figure. Extract existing template drawing logic rather than duplicating statistics. Use the specialized R/pyCirclize/Draw.io/Blender outputs as PDF/SVG or appropriate raster images; regenerate them at target physical size when needed. Preserve source vector text, resolution, aspect ratio, and asset credits. BioCartoon assets still need individual license and provenance checks.
+
+Use literal mm coordinates for GUI edits, points for fonts/lines. Use native `Panel`, `Image`, `Design`, `Grid`, `Row`, `Column`, insets and annotations. Preserve scientific identity separately from rendered letters; map OIDs to stable panel IDs in render options. Keep labels explicit when manuscript references are fixed; do not add duplicate embedded letters. Shared legends only when semantics match. No blanket grid or fixed palette. Preserve user edits, existing layouts and original files. A new source derivative can change layout explicitly if necessary; do not treat scaling imported art as re-rendering.
+
+## Headless and editorial checks
+
+```bash
+scifig route multipanel
+scifig journal list
+scifig journal resolve "npj Genomic Medicine" --out .scifig/journals/npj-genomic-medicine.json
+scifig render examples/fignimble/render.yaml --out-dir results/fig1-qc
+scifig render examples/fignimble/render.yaml --out-dir results/fig1-qc --execute
+```
+
+Run from the project working directory, paths in specs are relative to that directory. Native CLI: `fignimble snapshot fig1.py --dpi 300`, `fignimble info fig1.py --json`, `fignimble check fig1.py`, `fignimble export fig1.py fig1.pdf`. Our adapter uses the Python engine in a subprocess, generates an execution plan, and requires explicit execution of trusted source code. An upstream export exit code alone is not proof of success; panel errors block publication of the staged output. Warnings remain advisory unless strict_preflight is requested. Geometry reports actual native plot margins in physical points where available; external and rotated plot areas are not invented. Review plots and final-size export, and run the existing scifig audit/manifest/repro-check and cross-figure checks.
+
+## Journal extensions
+
+`src/scifig/resources/fignimble_journals.json` is a mapping keyed exactly like upstream JOURNALS, with name, publisher, widths, font, font_size, min_font, dpi (photo/combination/line), labels, checked, source and optional note. Add a new entry using this same structure; never patch installed upstream files or create competing schemas. Upstream wins on matching keys. Local extensions are registered in the adapter process only. With Fignimble absent, list/resolve can still use local npj entries; install Fignimble explicitly to access its other presets.
+
+npj Genomic Medicine, Precision Oncology (alias npj Oncology), Breast Cancer, Digital Medicine, Systems Biology and Applications, Biomedical Innovations and Structural Biology are initial extensions. Provisional 88/180 mm, 8 pt, min 5 pt, 600/1200 combination/line DPI are working defaults, NOT title-specific verified requirements. The publisher guidance for content types specifies lowercase a), b), c) and one-page composites. Precision Oncology/Digital Medicine submission guidance additionally specifies readable sans-serif lettering, 1 pt thinnest lines, RGB and >=300 dpi; note the lowercase bold guidance and punctuation convention in different sections. See title-specific official sources:
+- https://www.nature.com/npjgenmed/content-types
+- https://www.nature.com/npjprecisiononcology/for-authors-and-referees/submission-guidelines
+- https://www.nature.com/npjbcancer/content-types
+- https://www.nature.com/npjdigitalmed/for-authors-and-referees/submission-guidelines
+- https://www.nature.com/npjsba/content-types
+- https://www.nature.com/npjbiomedinnov/for-authors-and-referees/submission-guidelines
+- https://www.nature.com/npjstructbiol/content-types
+
+Review official instructions again for the article type, revision stage and submission date. Search official sources for unknown journals; do not guess or auto-verify. Use existing `scifig journal init/verify` with dated sources and explicit requirements; distinguish obligations/recommendations/unknown fields. Preset widths and font sizes do not imply actual publication rules. An estimated preset is useful for layout, not a compliance certificate.
+
+## Non-destructive journal derivative
+
+Duplicate only the editable figure source and style for a persistent editorial variant, keeping panel code/data unchanged. For a quick render override use options.journal plus optional options.journal_profile, and options.style_overrides (Style fields and a labels mapping). Verified profile typography fields font, font_size, min_font, linewidth, labels override the preset; other requirements need explicit review. Style is applied in memory, preserving semantic palette and geometry by default. The source is not changed. For persistent editable GUI variants, explicitly author the same settings into a new style.py and new native figure, and register local presets through `scifig.fignimble_journals.register_extensions()` if scifig is available in the editor environment. Unknown journal: use an explicit verified style override rather than falsely assigning another journal.
+
+Compare original physical dimensions to the target. Set output.width_in/height_in as explicit expectations; mismatch stops rendering. If adjustment is required, edit the derivative's native literal geometry or Design weights, preserve panel roles/proportions and rerender; never blindly stretch. Update output path, caption labels and manuscript references deliberately. Bulk adaptation: enumerate figure-set contracts/specs, apply this workflow per figure and run set audit. A general automatic rewrite of arbitrary Python layouts and automatic web verification are not implemented; the agent handles these tasks with review.
+
+## Reproducibility and safety
+
+Keep original contracts, scripts, data hashes, palette snapshots, output and info/geometry artifacts. Use existing scifig manifests/repro-check. Fignimble's interactive cache uses file modification metadata; adapter uses an isolated renderer cache, but upstream @cached functions may still read project-local pickle caches. Before release, review/delete or isolate that cache explicitly; never load untrusted project code or caches. SSH editor mirrors some small files, so do not open hospital patient data remotely without authorization and approved export staging. No silent installs, no new CI workflow, no automatic approval of warnings, and no statistical changes as part of restyling.

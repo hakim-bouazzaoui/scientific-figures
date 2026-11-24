@@ -127,3 +127,8 @@ For a **review schematic, mechanism, workflow, cycle or graphical abstract**, re
 Editorial quality requires decisions about **visual grammar, scientific reading order, hierarchy, meaningful whitespace, and asset coherence** before drawing. Reject decorative diagrams that would communicate better as a table. A circular diagram requires actual recurrence/feedback, not an aesthetic preference alone. Perform at least one real rendered visual critique and make repairs before calling a final deliverable finished.
 
 When BioCartoon is useful, search the upstream catalogue, inspect candidate artwork and rights, acquire only selected assets, and combine them with original editable vector/scientific renderers. Do not force icons into unsuitable roles. The palette, font, and visual rules are defaults, not an immutable Nature/Cell impersonation; venue-specific requirements and AI-art policies must be checked for the actual journal and article type.
+
+
+## Fignimble: preferred multipanel composer
+
+Use [Fignimble](https://pachterlab.github.io/Fignimble/) first for manuscript multipanel and mixed-media composition; preserve Matplotlib, R/Bioconductor, SVG/Draw.io, BioCartoon and genomic renderers as panel producers. Simple plots and specialized stand-alone figures retain their existing routes. The dependency is optional. Read [Fignimble workflow](docs/FIGNIMBLE_INTEGRATION.md) before authoring, adapting or exporting. Use a verified journal profile rather than assuming an upstream preset is a current mandate. Never overwrite existing scientific sources or silently relabel manuscript references.

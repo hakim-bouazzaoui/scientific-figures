@@ -78,3 +78,8 @@ Inspect:
 - text/collision/clipping;
 - uncertainty and denominators;
 - whether the figure actually supports its stated claim.
+
+
+## Composition backend
+
+Prefer Fignimble for heterogeneous and quantitative manuscript composites; see [workflow](../docs/FIGNIMBLE_INTEGRATION.md). Preserve native plot dimensions and stable panel IDs; use imported vectors only when a native panel is impractical. Inspect both final figure and individual panels.

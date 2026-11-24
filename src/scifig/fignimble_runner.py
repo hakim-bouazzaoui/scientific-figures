@@ -1,0 +1,123 @@
+"""Isolated trusted-code Fignimble rendering and machine-readable QC.
+
+Tested API target: upstream 0.3.2. No imports of Fignimble during ordinary scifig use.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import sys
+import tempfile
+from importlib import metadata
+from pathlib import Path
+
+
+def geometry_from_info(info, panel_ids=None, alignment_groups=None):
+    """Convert top-left mm to bottom-left pt; never infer axes of imported artwork."""
+    scale = 72 / 25.4
+    height = float(info["size"][1])
+    boxes, outer, skipped = {}, {}, []
+    panel_ids = panel_ids or {}
+    for e in info["elements"]:
+        if e.get("kind") not in {"panel", "image", "inset"}:
+            continue
+        oid = str(e["oid"])
+        pid = str(panel_ids.get(oid, oid))
+        x, y, w, h = map(float, e["box"])
+        outer[pid] = [x * scale, (height-y-h) * scale, (x+w)*scale, (height-y)*scale]
+        margins = e.get("aligned") or e.get("margins")
+        if not margins or (e.get("props") or {}).get("rotation") or e.get("kind") == "image":
+            skipped.append(pid)
+            continue
+        l, t, r, b = map(float, margins)
+        boxes[pid] = [(x+l)*scale, (height-y-h+b)*scale, (x+w-r)*scale, (height-y-t)*scale]
+    return {"schema_version": 1, "units": "pt", "plot_boxes_pt": boxes,
+            "element_boxes_pt": outer, "alignment_groups": alignment_groups or [],
+            "exemptions": [], "unmeasured_plot_areas": skipped}
+
+
+def _write(path, value):
+    Path(path).write_text(json.dumps(value, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
+
+
+def run(config):
+    from fignimble import Style, Labels
+    from fignimble.render import Renderer
+    from .fignimble_journals import register_extensions
+    register_extensions()
+    source, output = Path(config["source"]), Path(config["output"])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    journal = config.get("journal")
+    profile = config.get("journal_profile") or {}
+    overrides = dict(config.get("style_overrides") or {})
+    if profile.get("status") == "verified":
+        requirements = profile["requirements"]
+        # Only upstream-shaped typography fields are applied, other requirements remain audit obligations.
+        for key, target in (("font", "font"), ("font_size", "size"), ("min_font", "min_font"), ("linewidth", "linewidth")):
+            if key in requirements:
+                overrides[key] = requirements[key]
+        if "labels" in requirements:
+            overrides["labels"] = requirements["labels"]
+
+    class AdaptedRenderer(Renderer):
+        def run_figure(self, file):
+            fig = super().run_figure(file)
+            if journal or overrides:
+                old = fig.style
+                props = dict(old.props)
+                props["rc"] = dict(old.rc)
+                lab = dict(fig.labels.props)
+                if journal:
+                    j = journal["preset"]
+                    props.update(font=j["font"], size=j["font_size"], min_font=j["min_font"],
+                                 journal=journal["key"], min_dpi=j["dpi"]["photo"])
+                    lab.update(j["labels"])
+                lab.update(overrides.get("labels", {}))
+                props.update({k: v for k, v in overrides.items() if k != "labels"})
+                props["labels"] = Labels(**lab)
+                fig.style = Style(**props)
+                fig.labels = fig.style.labels
+            return fig
+
+    # Cold cache in temporary directory; no reliance on interactive pickle cache for release builds.
+    # The upstream @cached decorator also uses project-local .fignimble/cache; document separately.
+    with tempfile.TemporaryDirectory(prefix="scifig-fignimble-") as cache:
+        renderer = AdaptedRenderer(str(source.parent), cache=cache)
+        info = renderer.render(str(source), sprites=False, dark=config["dark"])
+        info["scifig"] = {"fignimble_version": metadata.version("fignimble"),
+                          "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                          "journal": journal, "journal_profile": profile,
+                          "style_overrides": overrides, "visual_review": "required"}
+        _write(config["report"], info)
+        if info.get("error") or any(e.get("error") for e in info.get("elements", [])):
+            raise RuntimeError("Fignimble figure/panel failed; see preflight report")
+        warnings = info.get("warnings", [])
+        if any(w["level"] == "error" or (config["strict"] and w["level"] == "warning") for w in warnings):
+            raise RuntimeError("Fignimble preflight failed; see report")
+        for dim, actual in zip(("width_in", "height_in"), info["size"]):
+            if config.get(dim) is not None and not math.isclose(config[dim]*25.4, actual, abs_tol=0.1):
+                raise ValueError(f"{dim} does not match native geometry; revise editable source, do not silently scale panels")
+        _write(config["geometry"], geometry_from_info(info, config.get("panel_ids"), config.get("alignment_groups")))
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".scifig-export-") as tmp:
+            staged = Path(tmp) / output.name
+            result = renderer.export(str(source), str(staged), dpi=config["dpi"], dark=config["dark"],
+                                     journal=journal["key"] if journal else None)
+            info["scifig"]["export"] = result
+            _write(config["report"], info)
+            if not result.get("ok") or any("failed:" in str(w) for w in result.get("warnings", [])):
+                raise RuntimeError("Fignimble export failed; see report")
+            if config["strict"] and result.get("warnings"):
+                raise RuntimeError("Strict Fignimble export warnings; see report")
+            if not staged.is_file() or staged.stat().st_size == 0:
+                raise RuntimeError("Missing or empty Fignimble export")
+            staged.replace(output)
+    return info
+
+
+def main():
+    run(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))
+
+
+if __name__ == "__main__":
+    main()

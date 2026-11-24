@@ -178,3 +178,9 @@ Role: optional searchable biomedical illustration and icon source plus standalon
 Verified CLI/MCP commands, SQLite asset metadata including per-item credit/license, SVG/PNG availability, source collections and catalog count from the upstream README/source. Integrate by an external CLI and local asset-provenance records, not by bulk vendoring code or icons. Inspect icons for scientific suitability and keep versioned hashes/credits.
 
 The catalogue and CLI code are BSD-2-Clause; the graphical desktop/web editor is AGPL-3.0-or-later. Artwork remains under each item's upstream license (including public domain, CC0, CC BY, CC BY-SA, MIT/BSD). References: https://github.com/josephrich98/biocartoon, https://github.com/josephrich98/biocartoon-app and https://biocartoon.com/
+
+
+## Fignimble
+
+- https://github.com/pachterlab/Fignimble (BSD-2-Clause, Lior Pachter, 2026); API target 0.3.2; https://pachterlab.github.io/Fignimble/.
+- No upstream engine is vendored. Local journal extensions reproduce its data schema, not an independent engine. See upstream LICENSE and dependency licenses (including PyMuPDF) before redistribution.
