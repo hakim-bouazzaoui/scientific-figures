@@ -11,6 +11,7 @@ from . import (
     complexupset,
     drawio_vector,
     forestplot_r,
+    fignimble,
     maftools,
     matplotlib_template,
     manimble_slides,
@@ -23,6 +24,7 @@ Planner = Callable[[dict[str, Any], str | Path], dict[str, Any]]
 
 PLANNERS: dict[str, Planner] = {
     "matplotlib": matplotlib_template.plan,
+    "fignimble": fignimble.plan,
     "manimble": manimble_slides.plan,
     "pycirclize": pycirclize.plan,
     "pygenometracks": pygenometracks.plan,

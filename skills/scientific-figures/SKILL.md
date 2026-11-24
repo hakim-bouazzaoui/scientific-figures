@@ -136,3 +136,8 @@ Canonical agent-independent state belongs under `.scifig/`:
 Derived manuscript/slide/poster/web files may live under a separate `derivatives/` or project-defined output directory, but should retain provenance back to the canonical contract/render spec.
 
 Do not make `.codex/`, `.claude/`, or another provider directory the canonical scientific record.
+
+
+## Fignimble: preferred multipanel composer
+
+Use [Fignimble](https://pachterlab.github.io/Fignimble/) first for manuscript multipanel and mixed-media composition; preserve Matplotlib, R/Bioconductor, SVG/Draw.io, BioCartoon and genomic renderers as panel producers. Simple plots and specialized stand-alone figures retain their existing routes. The dependency is optional. Read [Fignimble workflow](../../docs/FIGNIMBLE_INTEGRATION.md) before authoring, adapting or exporting. Use a verified journal profile rather than assuming an upstream preset is a current mandate. Never overwrite existing scientific sources or silently relabel manuscript references.

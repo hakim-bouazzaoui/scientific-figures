@@ -10,6 +10,9 @@ from typing import Sequence
 from .derivatives import derive_medium, derive_powerpoint_bundle
 from .figure_set import audit_figure_set, build_figure_set, load_figure_set, write_figure_set
 from .journal import new_journal_profile, validate_journal_profile, write_journal_profile
+from .fignimble_journals import load_presets, resolve_journal_preset
+from .journal_derivatives import derive_journal_set
+from .fignimble_resize import write_resized_source
 from .pptx_native import compose_pptx
 from .text_artifacts import build_text_artifacts, write_text_artifacts
 
@@ -29,6 +32,12 @@ def _parser() -> argparse.ArgumentParser:
     set_init.add_argument("--purpose")
     set_init.add_argument("--output", action="append", default=[], help="figure_id=path; repeat for multiple outputs")
     set_init.add_argument("--out", default=".scifig/figure-set.json")
+    set_adapt = set_sub.add_parser("adapt", help="plan non-destructive journal derivatives of native Fignimble figures")
+    set_adapt.add_argument("manifest")
+    set_adapt.add_argument("--journal", required=True)
+    set_adapt.add_argument("--journal-profile")
+    set_adapt.add_argument("--out-dir", required=True)
+    set_adapt.add_argument("--root", default=".")
     set_audit = set_sub.add_parser("audit")
     set_audit.add_argument("manifest")
     set_audit.add_argument("--root", default=".")
@@ -50,6 +59,15 @@ def _parser() -> argparse.ArgumentParser:
     pptx.add_argument("--title", action="append", default=[])
     journal = sub.add_parser("journal", help="journal-profile verification workflow")
     journal_sub = journal.add_subparsers(dest="journal_command", required=True)
+    journal_sub.add_parser("list", help="list available upstream and local Fignimble presets")
+    journal_resolve = journal_sub.add_parser("resolve", help="resolve a preset without claiming verification")
+    journal_resolve.add_argument("journal")
+    journal_resolve.add_argument("--out")
+    journal_resize = journal_sub.add_parser("resize", help="make a new native source with explicit proportional geometry")
+    journal_resize.add_argument("figure")
+    journal_resize.add_argument("--width-mm", type=float, required=True)
+    journal_resize.add_argument("--max-height-mm", type=float)
+    journal_resize.add_argument("--out", required=True)
     journal_init = journal_sub.add_parser("init")
     journal_init.add_argument("journal")
     journal_init.add_argument("--out", required=True)
@@ -66,6 +84,9 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str]) -> int:
     args = _parser().parse_args(list(argv))
     if args.command == "set":
+        if args.set_command == "adapt":
+            _print(derive_journal_set(args.manifest, args.journal, args.out_dir, root=args.root, profile_path=args.journal_profile))
+            return 0
         if args.set_command == "init":
             outputs: dict[str, list[str]] = {}
             for token in args.output:
@@ -103,6 +124,22 @@ def main(argv: Sequence[str]) -> int:
         _print({"pptx": str(target)})
         return 0
     if args.command == "journal":
+        if args.journal_command == "resize":
+            _print(write_resized_source(args.figure, args.out, args.width_mm, args.max_height_mm))
+            return 0
+        if args.journal_command == "list":
+            _print(load_presets())
+            return 0
+        if args.journal_command == "resolve":
+            resolved = resolve_journal_preset(args.journal)
+            if args.out:
+                profile = new_journal_profile(resolved["preset"]["name"])
+                profile["fignimble"] = resolved
+                # Keep documented field-level guidance separate from provisional rendering defaults.
+                profile["requirements"] = (resolved.get("documented_guidance") or {}).get("requirements", {})
+                write_journal_profile(profile, args.out)
+            _print(resolved)
+            return 0
         if args.journal_command == "init":
             payload = new_journal_profile(args.journal)
             target = write_journal_profile(payload, args.out)

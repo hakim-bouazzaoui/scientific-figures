@@ -1,0 +1,10 @@
+schema_version: 1
+renderer_id: fignimble
+figure_type: multipanel
+inputs:
+  figure: examples/fignimble/fig1.py
+output:
+  path: results/fignimble-example.pdf
+  dpi: 600
+options:
+  strict_preflight: false

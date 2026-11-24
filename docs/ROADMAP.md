@@ -86,6 +86,10 @@ See `docs/ORCHESTRATION.md` for commands, guarantees, and limitations.
 - [ ] **Evidence of improvement**: compare actual baseline vs new-guidance results on representative scientific briefs, preferably with blinded expert feedback; optimize instructions only when weaknesses recur. Do not invent a universal aesthetic score.
 - [ ] **Optional visual review helper**: assemble final-size preview/contact sheets and a structured manual critique record without blocking CI on arbitrary font/color/pixel exactness.
 
+## Temporary validation task — Fignimble / Antigravity (Gemini)
+
+- [ ] Complete the [Fignimble integration acceptance checklist](FIGNIMBLE_VALIDATION_TODO.md) in Antigravity using Gemini. The implementation may be merged before this extended validation, as requested by the maintainer; it is not yet certified for submission. Remove this temporary roadmap item and its linked checklist only after the acceptance criteria have been met and durable tests/fixes are committed.
+
 ## Later
 
 - optional, advisory visual-regression baselines when a figure family benefits from them; avoid brittle pixel-perfect CI across renderer/font versions;

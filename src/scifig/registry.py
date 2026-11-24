@@ -55,8 +55,13 @@ def route_renderer(
         reason = "explicit preferred renderer compatible with figure type"
     else:
         rank = {"core": 0, "adapter-available": 1, "external-specialized": 2, "external-optional": 3, "planned-adapter": 4}
-        selected = sorted(candidates, key=lambda item: (rank.get(str(item.get("status")), 9), str(item.get("id"))))[0]
-        reason = "deterministic registry routing; no dependency was installed or executed"
+        composition = next((item for item in candidates if item.get("id") == "fignimble"), None)
+        if composition is not None:
+            selected = composition
+            reason = "preferred multipanel composer; specialized panel renderers remain independent; optional dependency"
+        else:
+            selected = sorted(candidates, key=lambda item: (rank.get(str(item.get("status")), 9), str(item.get("id"))))[0]
+            reason = "deterministic registry routing; no dependency was installed or executed"
 
     return {
         "figure_type": figure_type,

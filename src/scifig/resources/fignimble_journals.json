@@ -1,0 +1,177 @@
+{
+  "npj-genomic-medicine": {
+    "name": "npj Genomic Medicine",
+    "publisher": "Nature Portfolio",
+    "widths": {
+      "single": 88,
+      "double": 180
+    },
+    "font": "Arial",
+    "font_size": 8,
+    "min_font": 5,
+    "dpi": {
+      "photo": 300,
+      "combination": 600,
+      "line": 1200
+    },
+    "labels": {
+      "case": "lower",
+      "weight": "bold",
+      "size": 8,
+      "format": "{})"
+    },
+    "checked": "publisher",
+    "source": "https://www.nature.com/npjgenmed/content-types",
+    "note": "Provisional working geometry, point sizes and combination/line DPI (not verified journal mandates); check title-specific instructions and article type. The npj content-type convention uses lowercase letters followed by a closing parenthesis. Do not mark this preset verified."
+  },
+  "npj-precision-oncology": {
+    "name": "npj Precision Oncology",
+    "publisher": "Nature Portfolio",
+    "widths": {
+      "single": 88,
+      "double": 180
+    },
+    "font": "Arial",
+    "font_size": 8,
+    "min_font": 5,
+    "dpi": {
+      "photo": 300,
+      "combination": 600,
+      "line": 1200
+    },
+    "labels": {
+      "case": "lower",
+      "weight": "bold",
+      "size": 8,
+      "format": "{})"
+    },
+    "checked": "publisher",
+    "source": "https://www.nature.com/npjprecisiononcology/content-types",
+    "note": "Provisional working geometry, point sizes and combination/line DPI (not verified journal mandates); check title-specific instructions and article type. The npj content-type convention uses lowercase letters followed by a closing parenthesis. Do not mark this preset verified."
+  },
+  "npj-breast-cancer": {
+    "name": "npj Breast Cancer",
+    "publisher": "Nature Portfolio",
+    "widths": {
+      "single": 88,
+      "double": 180
+    },
+    "font": "Arial",
+    "font_size": 8,
+    "min_font": 5,
+    "dpi": {
+      "photo": 300,
+      "combination": 600,
+      "line": 1200
+    },
+    "labels": {
+      "case": "lower",
+      "weight": "bold",
+      "size": 8,
+      "format": "{})"
+    },
+    "checked": "publisher",
+    "source": "https://www.nature.com/npjbcancer/content-types",
+    "note": "Provisional working geometry, point sizes and combination/line DPI (not verified journal mandates); check title-specific instructions and article type. The npj content-type convention uses lowercase letters followed by a closing parenthesis. Do not mark this preset verified."
+  },
+  "npj-digital-medicine": {
+    "name": "npj Digital Medicine",
+    "publisher": "Nature Portfolio",
+    "widths": {
+      "single": 88,
+      "double": 180
+    },
+    "font": "Arial",
+    "font_size": 8,
+    "min_font": 5,
+    "dpi": {
+      "photo": 300,
+      "combination": 600,
+      "line": 1200
+    },
+    "labels": {
+      "case": "lower",
+      "weight": "bold",
+      "size": 8,
+      "format": "{})"
+    },
+    "checked": "publisher",
+    "source": "https://www.nature.com/npjdigitalmed/content-types",
+    "note": "Provisional working geometry, point sizes and combination/line DPI (not verified journal mandates); check title-specific instructions and article type. The npj content-type convention uses lowercase letters followed by a closing parenthesis. Do not mark this preset verified."
+  },
+  "npj-systems-biology-and-applications": {
+    "name": "npj Systems Biology and Applications",
+    "publisher": "Nature Portfolio",
+    "widths": {
+      "single": 88,
+      "double": 180
+    },
+    "font": "Arial",
+    "font_size": 8,
+    "min_font": 5,
+    "dpi": {
+      "photo": 300,
+      "combination": 600,
+      "line": 1200
+    },
+    "labels": {
+      "case": "lower",
+      "weight": "bold",
+      "size": 8,
+      "format": "{})"
+    },
+    "checked": "publisher",
+    "source": "https://www.nature.com/npjsba/content-types",
+    "note": "Provisional working geometry, point sizes and combination/line DPI (not verified journal mandates); check title-specific instructions and article type. The npj content-type convention uses lowercase letters followed by a closing parenthesis. Do not mark this preset verified."
+  },
+  "npj-biomedical-innovations": {
+    "name": "npj Biomedical Innovations",
+    "publisher": "Nature Portfolio",
+    "widths": {
+      "single": 88,
+      "double": 180
+    },
+    "font": "Arial",
+    "font_size": 8,
+    "min_font": 5,
+    "dpi": {
+      "photo": 300,
+      "combination": 600,
+      "line": 1200
+    },
+    "labels": {
+      "case": "lower",
+      "weight": "bold",
+      "size": 8,
+      "format": "{})"
+    },
+    "checked": "publisher",
+    "source": "https://www.nature.com/npjbiomedinnov/content-types",
+    "note": "Provisional working geometry, point sizes and combination/line DPI (not verified journal mandates); check title-specific instructions and article type. The npj content-type convention uses lowercase letters followed by a closing parenthesis. Do not mark this preset verified."
+  },
+  "npj-structural-biology": {
+    "name": "npj Structural Biology",
+    "publisher": "Nature Portfolio",
+    "widths": {
+      "single": 88,
+      "double": 180
+    },
+    "font": "Arial",
+    "font_size": 8,
+    "min_font": 5,
+    "dpi": {
+      "photo": 300,
+      "combination": 600,
+      "line": 1200
+    },
+    "labels": {
+      "case": "lower",
+      "weight": "bold",
+      "size": 8,
+      "format": "{})"
+    },
+    "checked": "publisher",
+    "source": "https://www.nature.com/npjstructbiol/content-types",
+    "note": "Provisional working geometry, point sizes and combination/line DPI (not verified journal mandates); check title-specific instructions and article type. The npj content-type convention uses lowercase letters followed by a closing parenthesis. Do not mark this preset verified."
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "npj-genomic-medicine": {
+    "sources": [
+      "https://www.nature.com/npjgenmed/content-types"
+    ],
+    "accessed_at": "2026-11-24",
+    "requirements": {
+      "labels": {
+        "case": "lower",
+        "format": "{})"
+      },
+      "multipanel_single_page": true,
+      "legend_max_words": 350
+    },
+    "scope": "content types; verify article type and stage"
+  },
+  "npj-precision-oncology": {
+    "sources": [
+      "https://www.nature.com/npjprecisiononcology/for-authors-and-referees/submission-guidelines",
+      "https://www.nature.com/npjprecisiononcology/content-types"
+    ],
+    "accessed_at": "2026-11-24",
+    "requirements": {
+      "labels": {
+        "case": "lower",
+        "weight": "bold",
+        "format": "{})"
+      },
+      "multipanel_single_page": true,
+      "legend_max_words": 350,
+      "linewidth": 1,
+      "minimum_raster_dpi": 300,
+      "color_mode": "RGB",
+      "allowed_font_families": [
+        "Arial",
+        "Helvetica"
+      ]
+    },
+    "scope": "submission/publication and content-type guidance; exact widths and font sizes not established; general label section omits punctuation"
+  },
+  "npj-digital-medicine": {
+    "sources": [
+      "https://www.nature.com/npjdigitalmed/for-authors-and-referees/submission-guidelines"
+    ],
+    "accessed_at": "2026-11-24",
+    "requirements": {
+      "labels": {
+        "case": "lower",
+        "weight": "bold",
+        "format": "{})"
+      },
+      "multipanel_single_page": true,
+      "legend_max_words": 350,
+      "linewidth": 1,
+      "minimum_raster_dpi": 300,
+      "color_mode": "RGB",
+      "allowed_font_families": [
+        "Arial",
+        "Helvetica"
+      ]
+    },
+    "scope": "submission/publication guidance; exact widths and font sizes not established; general label section omits punctuation"
+  },
+  "npj-breast-cancer": {
+    "sources": [
+      "https://www.nature.com/npjbcancer/content-types"
+    ],
+    "accessed_at": "2026-11-24",
+    "requirements": {
+      "labels": {
+        "case": "lower",
+        "format": "{})"
+      },
+      "multipanel_single_page": true
+    },
+    "scope": "content types"
+  },
+  "npj-systems-biology-and-applications": {
+    "sources": [
+      "https://www.nature.com/npjsba/content-types"
+    ],
+    "accessed_at": "2026-11-24",
+    "requirements": {
+      "labels": {
+        "case": "lower",
+        "format": "{})"
+      },
+      "multipanel_single_page": true
+    },
+    "scope": "content types"
+  },
+  "npj-biomedical-innovations": {
+    "sources": [
+      "https://www.nature.com/npjbiomedinnov/for-authors-and-referees/submission-guidelines"
+    ],
+    "accessed_at": "2026-11-24",
+    "requirements": {
+      "minimum_raster_dpi": 300
+    },
+    "scope": "partial submission guidance"
+  },
+  "npj-structural-biology": {
+    "sources": [
+      "https://www.nature.com/npjstructbiol/content-types"
+    ],
+    "accessed_at": "2026-11-24",
+    "requirements": {
+      "labels": {
+        "case": "lower",
+        "format": "{})"
+      },
+      "multipanel_single_page": true
+    },
+    "scope": "content types"
+  }
+}

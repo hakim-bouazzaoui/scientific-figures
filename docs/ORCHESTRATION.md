@@ -112,3 +112,8 @@ Use BioCartoon artwork only after checking the individual icon and registering p
 ## Design rule
 
 Orchestration must not become a hidden transformation layer. A manuscript figure, slide derivative, web derivative, and PowerPoint derivative may change canvas, typography, density, legend placement, or transparency, but any scientific transformation must remain explicit in the Figure Contract/data pipeline.
+
+
+## Journal presets and multipanel composition
+
+Use `scifig journal list` and `scifig journal resolve NAME --out PROFILE.json` to seed estimated profiles from Fignimble and compatible local extensions. Continue using the explicit verification workflow above. See [Fignimble integration](FIGNIMBLE_INTEGRATION.md) for journal derivatives and source-preserving review.
