@@ -94,7 +94,7 @@ def test_set_adapt_updates_target_without_mutating_original(tmp_path):
     from scifig.render_spec import save_render_spec
     original = {"schema_version": 1, "figure_id": "fig1", "purpose": "manuscript",
                 "claim": {"main": "Synthetic test"}, "target": {"journal": "Nature"},
-                "renderer": {"selected": "fignimble"}, "outputs": ["pdf"]}
+                "renderer": {"figure_type": "multipanel", "selected": "fignimble"}, "outputs": ["pdf"]}
     cp = save_contract(original, tmp_path/"fig1"/"contract.yaml")
     source = tmp_path/"native.py"
     source.write_text("# native figure source\n")
