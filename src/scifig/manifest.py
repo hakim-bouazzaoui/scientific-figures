@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import shutil
 import sys
@@ -15,6 +16,7 @@ from jsonschema import Draft202012Validator
 
 from .assets import load_asset_manifest
 from .contract import canonical_contract_sha256, load_contract
+from .figure_set import load_figure_set
 from .palette import canonical_palette_sha256, load_paper_palette
 from .qc import sha256_file
 from .resource_loader import resource_json
@@ -465,3 +467,337 @@ def package_figure(
         encoding="utf-8",
     )
     return out
+
+
+def _relative_posix(path: Path, root: Path) -> str:
+    return Path(_relative(path, root)).as_posix()
+
+
+def _sanitize_drift_messages(reasons: Iterable[str], root: Path) -> list[str]:
+    prefixes = {
+        str(root.resolve()) + os.sep,
+        str(root) + os.sep,
+        root.resolve().as_posix() + "/",
+        root.as_posix() + "/",
+    }
+    cleaned: list[str] = []
+    for reason in reasons:
+        text = str(reason)
+        for prefix in prefixes:
+            if prefix and prefix != "./" and prefix in text:
+                text = text.replace(prefix, "")
+        cleaned.append(text)
+    return cleaned
+
+
+def _rehash_manifest_group(
+    records: Iterable[dict[str, Any]],
+    root: Path,
+) -> list[dict[str, Any]]:
+    by_path: dict[str, dict[str, Any]] = {}
+    for record in records:
+        raw = Path(str(record.get("path", "")))
+        resolved = raw if raw.is_absolute() else root / raw
+        rel = _relative_posix(resolved, root)
+        recorded_sha = record.get("sha256")
+        if resolved.is_file():
+            actual_sha = sha256_file(resolved)
+            entry: dict[str, Any] = {
+                "path": rel,
+                "sha256": actual_sha,
+                "bytes": resolved.stat().st_size,
+            }
+            if isinstance(recorded_sha, str) and recorded_sha and actual_sha != recorded_sha:
+                entry["recorded_sha256"] = recorded_sha
+                entry["drifted"] = True
+        else:
+            entry = {
+                "path": rel,
+                "sha256": None,
+                "bytes": None,
+                "missing": True,
+            }
+            if isinstance(recorded_sha, str) and recorded_sha:
+                entry["recorded_sha256"] = recorded_sha
+        by_path[rel] = entry
+    return [by_path[key] for key in sorted(by_path)]
+
+
+def _hash_extra_outputs(
+    existing_outputs: list[dict[str, Any]],
+    extra_paths: Iterable[str | Path],
+    root: Path,
+) -> list[dict[str, Any]]:
+    by_path: dict[str, dict[str, Any]] = {
+        str(item["path"]): item for item in existing_outputs
+    }
+    for raw in extra_paths:
+        raw_path = Path(raw)
+        resolved = raw_path if raw_path.is_absolute() else root / raw_path
+        rel = _relative_posix(resolved, root)
+        if rel in by_path:
+            continue
+        if resolved.is_file():
+            by_path[rel] = {
+                "path": rel,
+                "sha256": sha256_file(resolved),
+                "bytes": resolved.stat().st_size,
+            }
+        else:
+            by_path[rel] = {
+                "path": rel,
+                "sha256": None,
+                "bytes": None,
+                "missing": True,
+            }
+    return [by_path[key] for key in sorted(by_path)]
+
+
+def _load_audit_summary(audit_path: Path, root: Path) -> dict[str, Any] | None:
+    if not audit_path.is_file():
+        return None
+    payload = json.loads(audit_path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        return None
+    summary: dict[str, Any] = {
+        "path": _relative_posix(audit_path, root),
+        "sha256": sha256_file(audit_path),
+        "strict": bool(payload.get("strict", False)),
+        "summary": payload.get("summary") or {},
+    }
+    if payload.get("journal_compliance") is not None:
+        summary["journal_compliance"] = payload["journal_compliance"]
+    return summary
+
+
+def _write_json_atomic(payload: dict[str, Any], path: str | Path) -> Path:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(tmp, target)
+    except Exception:
+        if tmp.exists():
+            tmp.unlink()
+        raise
+    return target
+
+
+def export_eln_provenance_entries(
+    figure_set_path: str | Path,
+    *,
+    root: str | Path = ".",
+    out_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Export deterministic, privacy-safe SHA-256 figure provenance for external ELNs or reproducibility ledgers."""
+
+    base = Path(root).resolve()
+    figset_file = _resolve(figure_set_path, base)
+    figure_set = load_figure_set(figset_file)
+
+    entries: list[dict[str, Any]] = []
+    artifacts_index: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def _register_artifact(
+        category: str,
+        figure_id: str,
+        rel_path: str,
+        sha256: str | None,
+        size_bytes: int | None,
+    ) -> None:
+        if not sha256 or size_bytes is None:
+            return
+        key = (category, rel_path)
+        if key not in artifacts_index:
+            artifacts_index[key] = {
+                "category": category,
+                "figure_id": figure_id,
+                "path": rel_path,
+                "size_bytes": size_bytes,
+                "sha256": sha256,
+            }
+
+    verified_count = 0
+    drifted_count = 0
+    missing_count = 0
+    total_outputs = 0
+
+    for item in figure_set["figures"]:
+        figure_id = str(item["figure_id"])
+        raw_contract = Path(str(item["contract"]))
+        contract_file = (
+            raw_contract if raw_contract.is_absolute() else base / raw_contract
+        )
+        contract_rel = _relative_posix(contract_file, base)
+
+        if not contract_file.is_file():
+            outputs = _hash_extra_outputs([], item.get("outputs") or [], base)
+            drift = [f"contract missing: {contract_rel}"]
+            for rec in outputs:
+                if rec.get("missing"):
+                    drift.append(f"outputs: missing {rec['path']}")
+                else:
+                    _register_artifact(
+                        "figure", figure_id, rec["path"], rec["sha256"], rec["bytes"]
+                    )
+            total_outputs += len(outputs)
+            missing_count += 1
+            entries.append(
+                {
+                    "figure_id": figure_id,
+                    "purpose": item.get("purpose"),
+                    "target_journal": None,
+                    "journal_profile_status": "none",
+                    "contract_path": contract_rel,
+                    "contract_sha256": None,
+                    "paper_palette_sha256": item.get("paper_palette_sha256"),
+                    "manifest_path": None,
+                    "manifest_sha256": None,
+                    "inputs": [],
+                    "code": [],
+                    "outputs": outputs,
+                    "audit_summary": None,
+                    "drift": drift,
+                    "status": "MISSING",
+                }
+            )
+            continue
+
+        contract = load_contract(contract_file)
+        contract_sha = canonical_contract_sha256(contract)
+        _register_artifact(
+            "verification",
+            figure_id,
+            contract_rel,
+            sha256_file(contract_file),
+            contract_file.stat().st_size,
+        )
+
+        target_meta = contract.get("target") or {}
+        style_meta = contract.get("style") or {}
+        palette_sha = style_meta.get("paper_palette_sha256") or item.get(
+            "paper_palette_sha256"
+        )
+
+        manifest_file = contract_file.parent / "manifest.json"
+        audit_file = contract_file.parent / "audit.json"
+
+        inputs: list[dict[str, Any]] = []
+        code: list[dict[str, Any]] = []
+        outputs: list[dict[str, Any]] = []
+        drift: list[str] = []
+        manifest_rel: str | None = None
+        manifest_sha: str | None = None
+
+        if manifest_file.is_file():
+            manifest = load_manifest(manifest_file)
+            manifest_rel = _relative_posix(manifest_file, base)
+            manifest_sha = sha256_file(manifest_file)
+            _register_artifact(
+                "verification",
+                figure_id,
+                manifest_rel,
+                manifest_sha,
+                manifest_file.stat().st_size,
+            )
+            drift.extend(
+                _sanitize_drift_messages(
+                    audit_figure_manifest(manifest, project_root=base),
+                    base,
+                )
+            )
+            files_section = manifest.get("files") or {}
+            inputs = _rehash_manifest_group(files_section.get("inputs") or [], base)
+            code = _rehash_manifest_group(files_section.get("code") or [], base)
+            outputs = _rehash_manifest_group(files_section.get("outputs") or [], base)
+
+        outputs = _hash_extra_outputs(outputs, item.get("outputs") or [], base)
+        for rec in outputs:
+            if rec.get("missing"):
+                missing_msg = f"outputs: missing {rec['path']}"
+                if missing_msg not in drift:
+                    drift.append(missing_msg)
+
+        for rec in inputs:
+            _register_artifact(
+                "dataset", figure_id, rec["path"], rec["sha256"], rec["bytes"]
+            )
+        for rec in code:
+            _register_artifact(
+                "code", figure_id, rec["path"], rec["sha256"], rec["bytes"]
+            )
+        for rec in outputs:
+            _register_artifact(
+                "figure", figure_id, rec["path"], rec["sha256"], rec["bytes"]
+            )
+
+        audit_summary = _load_audit_summary(audit_file, base)
+        if audit_summary is not None:
+            _register_artifact(
+                "verification",
+                figure_id,
+                audit_summary["path"],
+                audit_summary["sha256"],
+                audit_file.stat().st_size,
+            )
+
+        if drift:
+            status = "DRIFTED"
+            drifted_count += 1
+        elif manifest_rel is not None:
+            status = "VERIFIED"
+            verified_count += 1
+        else:
+            status = "PARTIAL"
+
+        total_outputs += len(outputs)
+        entries.append(
+            {
+                "figure_id": figure_id,
+                "purpose": contract.get("purpose") or item.get("purpose"),
+                "target_journal": target_meta.get("journal"),
+                "journal_profile_status": target_meta.get(
+                    "journal_profile_status", "none"
+                ),
+                "contract_path": contract_rel,
+                "contract_sha256": contract_sha,
+                "paper_palette_sha256": palette_sha,
+                "manifest_path": manifest_rel,
+                "manifest_sha256": manifest_sha,
+                "inputs": inputs,
+                "code": code,
+                "outputs": outputs,
+                "audit_summary": audit_summary,
+                "drift": drift,
+                "status": status,
+            }
+        )
+
+    ordered_artifacts = [
+        artifacts_index[key] for key in sorted(artifacts_index.keys())
+    ]
+
+    payload: dict[str, Any] = {
+        "schema_version": "scifig_eln_provenance/1.0.0",
+        "set_id": figure_set["set_id"],
+        "purpose": figure_set.get("purpose"),
+        "figure_set_path": _relative_posix(figset_file, base),
+        "figure_set_sha256": sha256_file(figset_file),
+        "privacy_safe_metadata_only": True,
+        "summary": {
+            "figure_count": len(entries),
+            "verified_figures": verified_count,
+            "drifted_figures": drifted_count,
+            "missing_figures": missing_count,
+            "total_outputs": total_outputs,
+        },
+        "figures": entries,
+        "artifacts": ordered_artifacts,
+    }
+    if out_path is not None:
+        _write_json_atomic(payload, out_path)
+    return payload

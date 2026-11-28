@@ -34,8 +34,8 @@ A figure is a scientific communication artifact, not decoration. Preserve the su
 8. Render the same scientific specification separately for manuscript/slides/poster/web; do not raster-resize one medium into another. Use `scifig derive` for medium-specific contract/render-spec derivatives.
 9. For PowerPoint delivery, prefer the derivative SVG plus transparent PNG fallback from `scifig derive ... --purpose slides --powerpoint`. Treat an optional `.pptx` composition as a presentation artifact, not as the source of truth.
 10. For Matplotlib multi-panel figures, write a geometry manifest after final layout and declare comparable-panel alignment groups plus any intentional exemptions.
-11. Run `scifig audit` at review/final stage. The core checks raster sanity, PDF text/fonts/replacement glyphs, likely PDF text collisions, physical alignment, palette contrast/perceptual separation, and contract accessibility declarations. Visual deviations are warnings by default; use `--strict` only for an intentionally rigid final gate.
-12. When several figures belong to the same paper/presentation, create a `scifig set` manifest and audit cross-figure typography/palette consistency. Treat those consistency findings as advisory unless scientific/reproducibility integrity is affected.
+11. Run `scifig audit` at review/final stage. The core checks rasters (including physical PNG `pHYs` DPI via `--min-dpi`), PDFs (text/fonts/replacement glyphs, physical `width_mm`/`height_mm`, `min_font_pt`/`max_font_pt`, and text collisions), `.svg` masters, optional `--journal-profile <profile.json>` compliance, physical alignment, palette contrast/perceptual separation, and contract accessibility declarations. Visual deviations are warnings by default; `--strict` makes any warning or error a blocking exit code `2` gate. When converting an SVG master to submission files, use `scifig export-svg <svg> --pdf <pdf> [--png <png> --dpi 600]` for true embedded Arial vector PDFs (avoiding MuPDF Helvetica substitution) and exact PNG `pHYs` DPI chunks. On macOS Apple Silicon with `cairosvg`, set `export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`.
+12. When several figures belong to the same paper/presentation, create a `scifig set` manifest and audit cross-figure typography/palette consistency. Treat those consistency findings as advisory unless scientific/reproducibility integrity is affected. Optionally export deterministic, tool-agnostic SHA-256 figure provenance for external Electronic Lab Notebooks or reproducibility ledgers with `scifig set eln-export .scifig/figure-set.json --root . --out .scifig/eln-figure-provenance.json` (never required by core commands).
 13. At final stage, create a `scifig manifest`, run `scifig repro-check`, then package only a non-drifted figure.
 14. Caption/alt-text generation is scaffolding only. Never infer or invent statistics, sample sizes, exclusions, or effects that are not present in the verified analysis/contract.
 15. Never mark a journal profile `verified` unless current official/user-provided guidance, source(s), access date, and explicit requirements are recorded.
@@ -124,6 +124,7 @@ Canonical agent-independent state belongs under `.scifig/`:
   paper-palette.yaml.lock.json
   datasets.json
   figure-set.json
+  eln-figure-provenance.json   # optional
   journals/<journal>.json
   figures/<figure_id>/contract.yaml
   figures/<figure_id>/render.yaml

@@ -40,15 +40,29 @@ Here `freeze` means **record a reproducible snapshot**, not make the palette imm
 ## 4. Audit rendered outputs
 
 ```bash
-scifig audit results/fig2.pdf results/fig2.png \
+scifig audit results/fig2.pdf results/fig2.png results/fig2.svg \
+  --min-dpi 300 \
+  --journal-profile .scifig/journals/target.json \
   --geometry .scifig/figures/fig2/geometry.json \
   --palette .scifig/paper-palette.yaml \
   --contract .scifig/figures/fig2/contract.yaml \
   --qa-dir results/qc \
-  --report .scifig/figures/fig2/audit.json
+  --report .scifig/figures/fig2/audit.json \
+  --strict
 ```
 
-The current core audits raster sanity, PDF extractable text/fonts/replacement glyphs, text collisions, declared panel alignment in physical points, palette contrast/perceptual separation, and contract-level accessibility declarations. Font embedding, color separation, collisions, and the 1.5 pt alignment target are **warnings by default**. Use `--strict` only when you intentionally want selected visual deviations to become blocking. The 1.5 pt value is an internal QC target, not a journal rule.
+The auditor inspects rasters (including physical PNG `pHYs` DPI against `--min-dpi`), PDFs (extractable text, fonts, replacement glyphs, physical `width_mm`/`height_mm`, span `min_font_pt`/`max_font_pt`, and text collisions), `.svg` masters (valid XML, `viewBox`, text extraction, replacement glyphs, external `<image>` hrefs, and typography tics), optional `--journal-profile` compliance, declared panel alignment in physical points, palette contrast/perceptual separation, and contract-level accessibility declarations. By default only errors return exit code `2`; passing `--strict` turns any warning or error into a blocking exit code `2` gate. The 1.5 pt alignment tolerance is an internal QC target, not a journal rule.
+
+### Export an SVG master to embedded-font PDF and exact-DPI PNG
+
+```bash
+scifig export-svg results/fig2.svg \
+  --pdf results/fig2.pdf \
+  --png results/fig2.png \
+  --dpi 600
+```
+
+`export-svg` embeds local TrueType Arial fonts directly into the vector PDF (avoiding MuPDF's unembedded Helvetica substitution) and writes an exact `pHYs` DPI chunk into the rendered PNG so automated journal preflights read the target resolution accurately. On macOS Apple Silicon when `cairosvg` is used in your pipeline, export `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` so Homebrew Cairo/Pango libraries resolve cleanly.
 
 ## 5. Create and verify a reproducibility manifest
 
@@ -98,7 +112,7 @@ scifig render .scifig/figures/fig3a/render.yaml --execute
 
 External adapters never install their own dependencies. Plan files and generated scripts/configuration remain inspectable.
 
-## 8. Build and audit a figure set
+## 8. Build, audit, and optionally export ELN provenance for a figure set
 
 ```bash
 scifig set init paper-main \
@@ -110,9 +124,14 @@ scifig set init paper-main \
   --out .scifig/figure-set.json
 
 scifig set audit .scifig/figure-set.json --root .
+
+# Optional: tool-agnostic SHA-256 provenance export for external ELNs or ledgers
+scifig set eln-export .scifig/figure-set.json \
+  --root . \
+  --out .scifig/eln-figure-provenance.json
 ```
 
-Typography and palette consistency findings are advisory. Missing contracts remain integrity errors.
+Typography and palette consistency findings are advisory. Missing contracts remain integrity errors. `scifig set eln-export` is strictly optional (never required by `plan`, `validate`, `audit`, `manifest`, `repro-check`, `package`, or `set audit`) and writes a deterministic, privacy-safe SHA-256 JSON provenance export linking each figure's contract, palette snapshot, inputs, code, rendered outputs, and audit summary for external Electronic Lab Notebooks or reproducibility ledgers.
 
 ## 9. Derive slides, poster, web, or PowerPoint assets
 

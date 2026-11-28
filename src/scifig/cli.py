@@ -25,6 +25,7 @@ from .contract import (
     new_contract,
     save_contract,
 )
+from .export import set_png_dpi, svg_to_embedded_pdf
 from .layout import audit_alignment_manifest
 from .manifest import (
     audit_figure_manifest,
@@ -42,7 +43,14 @@ from .palette import (
     load_paper_palette,
     thaw_paper_palette,
 )
-from .qc import audit_accessibility_contract, audit_color_set, audit_outputs, findings_summary, write_audit_report
+from .qc import (
+    audit_accessibility_contract,
+    audit_against_journal_profile,
+    audit_color_set,
+    audit_outputs,
+    findings_summary,
+    write_audit_report,
+)
 from .registry import route_renderer
 from .render_spec import RenderSpecValidationError, load_render_spec
 from .templates import get_template, init_template, list_templates
@@ -52,8 +60,13 @@ def _json_print(payload: Any) -> None:
     print(json.dumps(payload, indent=2, ensure_ascii=False))
 
 
-def _exit_for_findings(findings: list[dict[str, Any]]) -> int:
-    return 2 if any(item.get("severity") == "error" for item in findings) else 0
+def _exit_for_findings(
+    findings: list[dict[str, Any]],
+    *,
+    strict: bool = False,
+) -> int:
+    severities = {"error", "warning"} if strict else {"error"}
+    return 2 if any(item.get("severity") in severities for item in findings) else 0
 
 
 def _cmd_plan(args: argparse.Namespace) -> int:
@@ -146,10 +159,24 @@ def _cmd_palette_cross(args: argparse.Namespace) -> int:
 
 
 def _cmd_audit(args: argparse.Namespace) -> int:
-    report = audit_outputs(args.outputs, qa_dir=args.qa_dir)
+    report = audit_outputs(
+        args.outputs,
+        qa_dir=args.qa_dir,
+        min_dpi=args.min_dpi,
+    )
     findings: list[dict[str, Any]] = []
     for item in report["reports"]:
         findings.extend(item.get("findings", []))
+
+    if args.journal_profile:
+        profile = json.loads(
+            Path(args.journal_profile).read_text(encoding="utf-8")
+        )
+        journal_compliance = audit_against_journal_profile(
+            report["reports"], profile
+        )
+        report["journal_compliance"] = journal_compliance
+        findings.extend(journal_compliance["findings"])
 
     if args.geometry:
         geometry = json.loads(Path(args.geometry).read_text(encoding="utf-8"))
@@ -186,7 +213,27 @@ def _cmd_audit(args: argparse.Namespace) -> int:
     if args.report:
         write_audit_report(report, args.report)
     _json_print(report)
-    return _exit_for_findings(findings)
+    return _exit_for_findings(findings, strict=args.strict)
+
+
+def _cmd_export_svg(args: argparse.Namespace) -> int:
+    pdf_out = svg_to_embedded_pdf(
+        args.svg,
+        args.pdf,
+        units_per_mm=args.units_per_mm,
+    )
+    png_out: str | None = None
+    if args.png:
+        import pymupdf
+
+        png_target = Path(args.png)
+        png_target.parent.mkdir(parents=True, exist_ok=True)
+        with pymupdf.open(pdf_out) as doc:
+            doc[0].get_pixmap(dpi=args.dpi, alpha=False).save(png_target)
+        set_png_dpi(png_target, args.dpi)
+        png_out = str(png_target)
+    _json_print({"pdf": str(pdf_out), "png": png_out, "dpi": args.dpi})
+    return 0
 
 
 def _cmd_manifest(args: argparse.Namespace) -> int:
@@ -440,12 +487,25 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--contract")
     audit.add_argument("--report")
     audit.add_argument("--qa-dir")
-    audit.add_argument("--strict", action="store_true", help="upgrade selected visual-QC deviations to blocking errors")
+    audit.add_argument("--min-dpi", type=float, default=None, help="minimum required physical DPI for raster outputs")
+    audit.add_argument("--journal-profile", help="optional journal profile JSON to validate rendered outputs against")
+    audit.add_argument("--strict", action="store_true", help="treat warnings and errors as blocking failures (exit code 2)")
     audit.add_argument("--alignment-tolerance-pt", type=float, default=1.5)
     audit.add_argument("--background", default="#FFFFFF")
     audit.add_argument("--min-contrast", type=float, default=3.0)
     audit.add_argument("--min-delta-e", type=float, default=12.0)
     audit.set_defaults(func=_cmd_audit)
+
+    export_svg = sub.add_parser(
+        "export-svg",
+        help="convert an SVG master to an embedded-font PDF and optional high-DPI PNG",
+    )
+    export_svg.add_argument("svg", help="source SVG file path")
+    export_svg.add_argument("--pdf", required=True, help="output PDF file path")
+    export_svg.add_argument("--png", help="optional output PNG file path")
+    export_svg.add_argument("--dpi", type=int, default=600, help="PNG render and physical pHYs DPI")
+    export_svg.add_argument("--units-per-mm", type=float, default=10.0, help="SVG user units per millimeter")
+    export_svg.set_defaults(func=_cmd_export_svg)
 
     render = sub.add_parser("render", help="plan or explicitly execute a specialized renderer adapter")
     render.add_argument("spec", help="YAML/JSON render spec")

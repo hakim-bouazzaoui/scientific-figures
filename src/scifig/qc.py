@@ -5,8 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable, Mapping
+
+from .export import read_png_dpi
 
 
 def sha256_file(path: str | Path, chunk_size: int = 1024 * 1024) -> str:
@@ -62,8 +66,9 @@ def audit_raster(
     min_width_px: int = 64,
     min_height_px: int = 64,
     min_luma_stddev: float = 1.0,
+    min_dpi: float | None = None,
 ) -> dict[str, Any]:
-    """Detect empty, tiny, all-transparent, or near-blank raster outputs."""
+    """Detect empty, tiny, all-transparent, near-blank, or low-DPI raster outputs."""
 
     try:
         from PIL import Image, ImageStat
@@ -89,6 +94,34 @@ def audit_raster(
 
     with Image.open(target) as image:
         width, height = image.size
+        if target.suffix.lower() == ".png":
+            dx, dy = read_png_dpi(target)
+        else:
+            raw_dpi = image.info.get("dpi")
+            if isinstance(raw_dpi, (tuple, list)) and len(raw_dpi) >= 2:
+                try:
+                    dx, dy = float(raw_dpi[0]), float(raw_dpi[1])
+                except (TypeError, ValueError):
+                    dx, dy = 0.0, 0.0
+            else:
+                dx, dy = 0.0, 0.0
+
+        dpi_pair = (
+            [round(dx, 1), round(dy, 1)]
+            if (dx > 0.0 and dy > 0.0)
+            else [0.0, 0.0]
+        )
+        if min_dpi is not None and (dx < min_dpi - 0.5 or dy < min_dpi - 0.5):
+            findings.append(
+                _finding(
+                    "warning",
+                    "low_or_missing_dpi",
+                    f"raster DPI ({dx:.1f}, {dy:.1f}) is below required {min_dpi}",
+                    dpi=dpi_pair,
+                    min_dpi=min_dpi,
+                )
+            )
+
         if width < min_width_px or height < min_height_px:
             findings.append(
                 _finding(
@@ -143,6 +176,7 @@ def audit_raster(
         "sha256": sha256_file(target),
         "width_px": width,
         "height_px": height,
+        "dpi": dpi_pair,
         "luma_mean": round(mean, 4),
         "luma_stddev": round(stddev, 4),
         "findings": findings,
@@ -159,6 +193,13 @@ def _rect_overlap(
     return max(0.0, width), max(0.0, height), area
 
 
+def _inset_word_box(
+    box: tuple[float, float, float, float],
+) -> tuple[float, float, float, float]:
+    inset = 0.16 * (box[3] - box[1])
+    return (box[0], box[1] + inset, box[2], box[3] - inset)
+
+
 def audit_pdf(
     path: str | Path,
     *,
@@ -166,7 +207,7 @@ def audit_pdf(
     collision_area_pt2: float = 1.0,
     qa_overlay_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Audit PDF text extraction, fonts, replacement glyphs, and text collisions."""
+    """Audit PDF text extraction, fonts, replacement glyphs, dimensions, and text collisions."""
 
     try:
         import pymupdf
@@ -196,6 +237,15 @@ def audit_pdf(
         tuple[int, tuple[float, float, float, float]]
     ] = []
     total_text_chars = 0
+    font_sizes: list[float] = []
+
+    if len(doc) > 0:
+        first_rect = doc[0].rect
+        width_mm = round(first_rect.width * 25.4 / 72.0, 2)
+        height_mm = round(first_rect.height * 25.4 / 72.0, 2)
+    else:
+        width_mm = 0.0
+        height_mm = 0.0
 
     for page_index, page in enumerate(doc):
         text = page.get_text("text") or ""
@@ -209,6 +259,17 @@ def audit_pdf(
                     page=page_index + 1,
                 )
             )
+
+        text_dict = page.get_text("dict") or {}
+        for block in text_dict.get("blocks", []):
+            if block.get("type") != 0:
+                continue
+            for line in block.get("lines", []):
+                for span in line.get("spans", []):
+                    if str(span.get("text", "")).strip():
+                        size = span.get("size")
+                        if size is not None and float(size) > 0:
+                            font_sizes.append(float(size))
 
         for font in page.get_fonts(full=True):
             xref = int(font[0])
@@ -269,18 +330,20 @@ def audit_pdf(
 
         for index, first in enumerate(word_boxes):
             box_a = first[:4]
+            inset_a = _inset_word_box(box_a)
             area_a = max(
                 0.0,
-                (box_a[2] - box_a[0]) * (box_a[3] - box_a[1]),
+                (inset_a[2] - inset_a[0]) * (inset_a[3] - inset_a[1]),
             )
             for second in word_boxes[index + 1 :]:
                 box_b = second[:4]
-                _, _, area = _rect_overlap(box_a, box_b)
+                inset_b = _inset_word_box(box_b)
+                _, _, area = _rect_overlap(inset_a, inset_b)
                 if area <= collision_area_pt2:
                     continue
                 area_b = max(
                     0.0,
-                    (box_b[2] - box_b[0]) * (box_b[3] - box_b[1]),
+                    (inset_b[2] - inset_b[0]) * (inset_b[3] - inset_b[1]),
                 )
                 if (
                     min(area_a, area_b) <= 0
@@ -335,12 +398,274 @@ def audit_pdf(
         "kind": "pdf",
         "sha256": sha256_file(target),
         "page_count": page_count,
+        "width_mm": width_mm,
+        "height_mm": height_mm,
+        "min_font_pt": round(min(font_sizes), 2) if font_sizes else None,
+        "max_font_pt": round(max(font_sizes), 2) if font_sizes else None,
         "extractable_text_chars": total_text_chars,
         "fonts": sorted(
             font_records.values(),
             key=lambda item: (item["basefont"], item["xref"]),
         ),
         "qa_overlay": overlay_written,
+        "findings": findings,
+    }
+
+
+def audit_svg(path: str | Path) -> dict[str, Any]:
+    """Audit SVG XML validity, viewport geometry, extractable text, external links, and typography."""
+
+    target = Path(path)
+    if not target.is_file() or target.stat().st_size == 0:
+        return {
+            "path": str(target),
+            "kind": "svg",
+            "findings": [
+                _finding(
+                    "error",
+                    "missing_or_empty",
+                    "SVG output is missing or empty",
+                )
+            ],
+        }
+
+    raw = target.read_text(encoding="utf-8", errors="replace")
+    if not raw.strip():
+        return {
+            "path": str(target),
+            "kind": "svg",
+            "findings": [
+                _finding(
+                    "error",
+                    "missing_or_empty",
+                    "SVG output is missing or empty",
+                )
+            ],
+        }
+
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        return {
+            "path": str(target),
+            "kind": "svg",
+            "sha256": sha256_file(target),
+            "findings": [
+                _finding(
+                    "error",
+                    "invalid_svg_xml",
+                    f"SVG XML could not be parsed: {exc}",
+                )
+            ],
+        }
+
+    findings: list[dict[str, Any]] = []
+    root_tag = root.tag.split("}", 1)[-1]
+    if root_tag != "svg":
+        findings.append(
+            _finding(
+                "error",
+                "invalid_svg_root",
+                f"expected <svg> root element, got <{root_tag}>",
+            )
+        )
+
+    view_box = root.attrib.get("viewBox")
+    if not view_box or not view_box.strip():
+        findings.append(
+            _finding(
+                "warning",
+                "missing_viewbox",
+                "SVG root element is missing a viewBox attribute",
+            )
+        )
+
+    width_attr = root.attrib.get("width")
+    height_attr = root.attrib.get("height")
+    if not width_attr or not height_attr:
+        findings.append(
+            _finding(
+                "warning",
+                "missing_dimensions",
+                "SVG root element is missing explicit width or height attributes",
+                width=width_attr,
+                height=height_attr,
+            )
+        )
+
+    total_text_chars = 0
+    saw_replacement_glyph = False
+    for element in root.iter():
+        tag = element.tag.split("}", 1)[-1]
+        if tag == "text":
+            full_text = "".join(element.itertext())
+            if "\ufffd" in full_text and not saw_replacement_glyph:
+                saw_replacement_glyph = True
+                findings.append(
+                    _finding(
+                        "error",
+                        "replacement_glyph",
+                        "Unicode replacement glyph found in SVG text",
+                    )
+                )
+            stripped = full_text.strip()
+            if stripped:
+                total_text_chars += len(stripped)
+                tics = [
+                    token
+                    for token in ("\u2014", "->", "=>")
+                    if token in stripped
+                ]
+                if tics:
+                    findings.append(
+                        _finding(
+                            "warning",
+                            "llm_typography_tic",
+                            f"SVG text contains discouraged typography ({', '.join(tics)}): {stripped!r}",
+                            text=stripped,
+                            tics=tics,
+                        )
+                    )
+        elif tag == "image":
+            for attr_name, attr_val in element.attrib.items():
+                if attr_name.split("}", 1)[-1] == "href":
+                    href = str(attr_val).strip()
+                    if href.lower().startswith(("http://", "https://")):
+                        findings.append(
+                            _finding(
+                                "warning",
+                                "external_image_href",
+                                f"SVG <image> references external URL: {href}",
+                                href=href,
+                            )
+                        )
+
+    return {
+        "path": str(target),
+        "kind": "svg",
+        "sha256": sha256_file(target),
+        "viewBox": view_box,
+        "width": width_attr,
+        "height": height_attr,
+        "extractable_text_chars": total_text_chars,
+        "findings": findings,
+    }
+
+
+def audit_against_journal_profile(
+    reports: list[dict[str, Any]],
+    profile: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Validate rendered PDF and raster audit reports against explicit journal requirements."""
+
+    requirements = profile.get("requirements") or {}
+    if not isinstance(requirements, Mapping):
+        requirements = {}
+
+    findings: list[dict[str, Any]] = []
+
+    min_dpi = requirements.get("minimum_raster_dpi")
+    if min_dpi is None and isinstance(requirements.get("dpi"), Mapping):
+        min_dpi = requirements["dpi"].get("photo")
+    if min_dpi is not None:
+        required_dpi = float(min_dpi)
+        for report in reports:
+            if report.get("kind") != "raster":
+                continue
+            dpi = report.get("dpi")
+            if isinstance(dpi, (list, tuple)) and len(dpi) >= 2:
+                dx, dy = float(dpi[0]), float(dpi[1])
+            else:
+                dx, dy = 0.0, 0.0
+            if dx < required_dpi - 0.5 or dy < required_dpi - 0.5:
+                findings.append(
+                    _finding(
+                        "warning",
+                        "journal_raster_dpi_below_minimum",
+                        f"{report.get('path')}: raster DPI ({dx:.1f}, {dy:.1f}) is below journal minimum {required_dpi}",
+                        path=report.get("path"),
+                        dpi=[round(dx, 1), round(dy, 1)],
+                        minimum_raster_dpi=required_dpi,
+                    )
+                )
+
+    min_font_req = requirements.get("min_font_pt")
+    if min_font_req is None:
+        min_font_req = requirements.get("min_font")
+    if min_font_req is not None:
+        required_min_font = float(min_font_req)
+        for report in reports:
+            if report.get("kind") != "pdf":
+                continue
+            pdf_min_font = report.get("min_font_pt")
+            if pdf_min_font is not None and float(pdf_min_font) < required_min_font - 0.05:
+                findings.append(
+                    _finding(
+                        "warning",
+                        "journal_font_too_small",
+                        f"{report.get('path')}: minimum font size {pdf_min_font} pt is below journal minimum {required_min_font} pt",
+                        path=report.get("path"),
+                        min_font_pt=pdf_min_font,
+                        required_min_font_pt=required_min_font,
+                    )
+                )
+
+    allowed_families = requirements.get("allowed_font_families")
+    if isinstance(allowed_families, (list, tuple)) and allowed_families:
+        allowed_norm = [
+            re.sub(r"[\s\-_]+", "", str(fam).lower())
+            for fam in allowed_families
+            if str(fam).strip()
+        ]
+        for report in reports:
+            if report.get("kind") != "pdf":
+                continue
+            for font in report.get("fonts", []):
+                raw_base = str(font.get("basefont") or "")
+                cleaned = re.sub(r"^[A-Z]{6}\+", "", raw_base)
+                cleaned_norm = re.sub(r"[\s\-_]+", "", cleaned.lower())
+                if cleaned_norm and not any(
+                    fam in cleaned_norm for fam in allowed_norm
+                ):
+                    findings.append(
+                        _finding(
+                            "warning",
+                            "journal_disallowed_font",
+                            f"{report.get('path')}: font {cleaned!r} is not in allowed families {list(allowed_families)}",
+                            path=report.get("path"),
+                            font=cleaned,
+                            allowed_font_families=list(allowed_families),
+                        )
+                    )
+
+    widths = requirements.get("widths")
+    if isinstance(widths, Mapping) and widths:
+        numeric_widths = [
+            float(val)
+            for val in widths.values()
+            if isinstance(val, (int, float)) and not isinstance(val, bool)
+        ]
+        if numeric_widths:
+            max_width_mm = max(numeric_widths)
+            for report in reports:
+                if report.get("kind") != "pdf":
+                    continue
+                width_mm = report.get("width_mm")
+                if width_mm is not None and float(width_mm) > max_width_mm + 0.5:
+                    findings.append(
+                        _finding(
+                            "warning",
+                            "journal_width_exceeds_maximum",
+                            f"{report.get('path')}: PDF width {width_mm} mm exceeds journal maximum {max_width_mm} mm",
+                            path=report.get("path"),
+                            width_mm=width_mm,
+                            max_width_mm=max_width_mm,
+                        )
+                    )
+
+    return {
+        "journal": profile.get("journal"),
+        "status": profile.get("status"),
         "findings": findings,
     }
 
@@ -512,6 +837,7 @@ def audit_outputs(
     paths: Iterable[str | Path],
     *,
     qa_dir: str | Path | None = None,
+    min_dpi: float | None = None,
 ) -> dict[str, Any]:
     """Dispatch file-level audits by output type."""
 
@@ -522,7 +848,7 @@ def audit_outputs(
         path = Path(raw_path)
         suffix = path.suffix.lower()
         if suffix in {".png", ".jpg", ".jpeg", ".tif", ".tiff"}:
-            reports.append(audit_raster(path))
+            reports.append(audit_raster(path, min_dpi=min_dpi))
         elif suffix == ".pdf":
             overlay = (
                 qa_root / f"{path.stem}.qa-collisions.pdf"
@@ -530,6 +856,8 @@ def audit_outputs(
                 else None
             )
             reports.append(audit_pdf(path, qa_overlay_path=overlay))
+        elif suffix == ".svg":
+            reports.append(audit_svg(path))
         else:
             unsupported.append(str(path))
     return {"reports": reports, "unsupported": unsupported}

@@ -13,6 +13,7 @@ from .journal import new_journal_profile, validate_journal_profile, write_journa
 from .fignimble_journals import load_presets, resolve_journal_preset
 from .journal_derivatives import derive_journal_set
 from .fignimble_resize import write_resized_source
+from .manifest import export_eln_provenance_entries
 from .pptx_native import compose_pptx
 from .text_artifacts import build_text_artifacts, write_text_artifacts
 
@@ -25,6 +26,17 @@ def _dispatch_orchestration(args: argparse.Namespace) -> int:
     if args.command == "set":
         if args.set_command == "adapt":
             _print(derive_journal_set(args.manifest, args.journal, args.out_dir, root=args.root, profile_path=args.journal_profile))
+            return 0
+        if args.set_command == "eln-export":
+            out_target = Path(args.out)
+            if not out_target.is_absolute():
+                out_target = Path(args.root) / out_target
+            payload = export_eln_provenance_entries(
+                args.manifest,
+                root=args.root,
+                out_path=out_target,
+            )
+            _print({"out": str(out_target), **payload})
             return 0
         if args.set_command == "init":
             outputs: dict[str, list[str]] = {}
@@ -128,6 +140,14 @@ def register_orchestration_subparsers(sub: argparse._SubParsersAction) -> None:
     set_audit.add_argument("--root", default=".")
     set_audit.add_argument("--font-size-tolerance-pt", type=float, default=1.0)
     set_audit.set_defaults(func=_dispatch_orchestration)
+    set_eln = set_sub.add_parser(
+        "eln-export",
+        help="optionally export deterministic SHA-256 figure provenance JSON for external ELNs or reproducibility ledgers",
+    )
+    set_eln.add_argument("manifest")
+    set_eln.add_argument("--root", default=".")
+    set_eln.add_argument("--out", default=".scifig/eln-figure-provenance.json")
+    set_eln.set_defaults(func=_dispatch_orchestration)
 
     derive = sub.add_parser("derive", help="create a medium-specific derivative from one contract/render spec")
     derive.add_argument("contract")

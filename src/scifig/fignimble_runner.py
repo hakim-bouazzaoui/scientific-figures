@@ -198,6 +198,10 @@ def _render(config, source, output, journal, profile, overrides, renderer_class,
                 if any("failed:" in str(w) for w in snapshot_result.get("warnings", [])):
                     raise RuntimeError("Fignimble preview contains a failed panel")
             info["scifig"]["snapshot"] = snapshot_result
+            if staged.suffix.lower() == ".png":
+                from .export import set_png_dpi
+
+                set_png_dpi(staged, config["dpi"])
             staged.replace(output)
             info["scifig"]["export"]["published"] = True
             _write(config["report"], info)
