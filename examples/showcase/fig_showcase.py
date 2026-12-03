@@ -13,32 +13,42 @@ from __future__ import annotations
 
 from fignimble import Figure
 
-from style import BRICK, CARD_BG, INK, NAVY, SLATE, STYLE, TEAL
+from style import CARD_BG, INK, STYLE
 
 fig = Figure(width=212, height=264, style=STYLE)
 
 # ---------------------------------------------------------------------------
 # Row 1 (a): Two-phase editorial workflow with palette-harmonized CC0 Bioicons
 # ---------------------------------------------------------------------------
-# Phase I & Phase II editorial group headers and subtle vertical boundary
-fig.text("CLINICAL MULTI-OMIC COHORT (N = 240; b-i)", x=47.25, y=4.6, size=5.8, weight="bold", color=NAVY, align="center")
-fig.line(10.0, 7.6, 84.5, 7.6, width=0.55, color="#94A3B8")
-
-fig.text("ISOGENIC ORGANOID & TRIAL VALIDATION (j-l)", x=148.75, y=4.6, size=5.8, weight="bold", color=BRICK, align="center")
-fig.line(91.5, 7.6, 206.0, 7.6, width=0.55, color="#94A3B8")
-
-fig.line(88.0, 4.4, 88.0, 31.8, width=0.5, color="#CBD5E1", dash="dotted")
+fig.text(
+    "Clinical multi-omic cohort (N = 240; panels b-i)",
+    x=46.3,
+    y=4.8,
+    size=6.2,
+    weight="bold",
+    color="#334155",
+    align="center",
+)
+fig.text(
+    "Isogenic organoid & trial validation (panels j-l)",
+    x=148.3,
+    y=4.8,
+    size=6.2,
+    weight="bold",
+    color="#334155",
+    align="center",
+)
 
 workflow_steps = [
-    (10.0, 34.5, "1. Donor Biopsy", "Blood & tumor\n(N = 240 donors)", "assets/icons/blood_sample_tube.svg"),
-    (50.0, 34.5, "2. Multi-Omics", "WGS, GWAS, SBS96\n& bulk RNA-seq", "assets/icons/sequence_histogram.svg"),
-    (91.5, 34.5, "3. 3D Organoids", "WT donor lines\n(N = 4 donors)", "assets/icons/embedded_organoid.svg"),
-    (131.5, 34.5, "4. Isogenic KO", "CRISPR-Cas9 WT,\nRAD51C & BRCA2", "assets/icons/CRISPR_Cas9.svg"),
-    (171.5, 34.5, "5. PARPi & PFS", "4PL viability &\nclinical survival", "assets/icons/96_well_plate_cells.svg"),
+    (9.0, 33.8, "1. Donor biopsy", "Blood & tumor\n(N = 240 donors)", "assets/icons/blood_sample_tube.svg"),
+    (49.8, 33.8, "2. Multi-omics", "WGS, GWAS, SBS96\n& bulk RNA-seq", "assets/icons/sequence_histogram.svg"),
+    (90.6, 33.8, "3. 3D organoids", "WT donor lines\n(N = 4 donors)", "assets/icons/embedded_organoid.svg"),
+    (131.4, 33.8, "4. Isogenic KO", "CRISPR-Cas9 WT,\nRAD51C & BRCA2", "assets/icons/CRISPR_Cas9.svg"),
+    (172.2, 33.8, "5. PARPi & PFS", "4PL viability &\nclinical survival", "assets/icons/96_well_plate_cells.svg"),
 ]
 
-card_y = 9.0
-card_h = 22.8
+card_y = 8.6
+card_h = 23.0
 
 for idx, (cx, cw, step_title, step_desc, icon_path) in enumerate(workflow_steps):
     card_kwargs = dict(
@@ -49,25 +59,25 @@ for idx, (cx, cw, step_title, step_desc, icon_path) in enumerate(workflow_steps)
         label="auto" if idx == 0 else None,
     )
     if idx == 0:
-        card_kwargs.update(label_x=5.8, label_y=3.2)
+        card_kwargs.update(label_x=5.8, label_y=3.6)
     fig.rect(cx, card_y, cw, card_h, **card_kwargs)
     fig.image(
         icon_path,
-        x=cx + 3.5,
-        y=card_y + 1.4,
-        w=cw - 7.0,
-        h=11.0,
+        x=cx + 3.4,
+        y=card_y + 1.5,
+        w=cw - 6.8,
+        h=10.8,
         fit="contain",
         label=None,
     )
     mid_x = cx + 0.5 * cw
-    fig.text(step_title, x=mid_x, y=card_y + 13.4, size=6.2, weight="bold", color=INK, align="center")
-    fig.text(step_desc, x=mid_x, y=card_y + 16.6, size=5.7, color="#475569", align="center")
+    fig.text(step_title, x=mid_x, y=card_y + 13.5, size=6.2, weight="bold", color=INK, align="center")
+    fig.text(step_desc, x=mid_x, y=card_y + 16.7, size=5.7, color="#475569", align="center")
 
-# Stage connectors (clean flow arrows between modules)
-for ax_x1, ax_x2 in ((45.3, 49.2), (85.3, 90.7), (126.8, 130.7), (166.8, 170.7)):
-    fig.arrow(ax_x1, card_y + 7.2, ax_x2, card_y + 7.2, width=0.6, color=SLATE, head=1.25)
-_ = TEAL
+# Stage connectors (stealth arrows centered vertically and horizontally across each 7.0 mm gap)
+arrow_y = card_y + 0.5 * card_h
+for ax_x1, ax_x2 in ((44.05, 48.55), (84.85, 89.35), (125.65, 130.15), (166.45, 170.95)):
+    fig.arrow(ax_x1, arrow_y, ax_x2, arrow_y, width=0.75, color="#475569", head=1.75, tip="stealth")
 
 # ---------------------------------------------------------------------------
 # Row 2 (b-c): Stratified Alluvial Sankey + pyCirclize Genome Circos
