@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ..resource_loader import load_domain_profile
 from .base import adapter_plan
 
 
@@ -26,6 +27,16 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
     delimiter = options.get("delimiter", "\t")
     font_size = options.get("font_size")
     transparent = bool(options.get("transparent", False))
+    domain_profile = options.get("domain_profile")
+    domain_literal: str | None = None
+    if domain_profile is not None:
+        load_domain_profile(domain_profile)
+        domain_literal = domain_profile.strip()
+    stats = options.get("stats")
+    if stats is None:
+        stats = (spec.get("inputs") or {}).get("stats")
+    if isinstance(stats, Path):
+        stats = str(stats)
     extra = {
         key: value
         for key, value in options.items()
@@ -36,6 +47,9 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
             "font_size",
             "transparent",
             "medium_profile",
+            "domain_profile",
+            "stats",
+            "palette_path",
         }
     }
 
@@ -52,12 +66,22 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
         f"_height_in = {None if height_in is None else float(height_in)!r}\n"
         f"_font_size = {None if font_size is None else float(font_size)!r}\n"
         f"_transparent = {transparent!r}\n"
+        f"_domain_profile = {domain_literal!r}\n"
+        f"_stats = {stats!r}\n"
         "_original_apply_style = _tp.apply_publication_style\n"
         "_original_save = _tp._save\n\n"
-        "def _apply_medium_style(style=None):\n"
+        "def _apply_medium_style(style=None, *, domain_profile=None):\n"
+        "    active_domain = domain_profile if domain_profile is not None else _domain_profile\n"
         "    if _font_size is None:\n"
-        "        return _original_apply_style(style)\n"
-        "    return _original_apply_style(_FigureStyle(font_size=_font_size))\n\n"
+        "        if active_domain is None:\n"
+        "            return _original_apply_style(style)\n"
+        "        return _original_apply_style(style, domain_profile=active_domain)\n"
+        "    if active_domain is None:\n"
+        "        return _original_apply_style(_FigureStyle(font_size=_font_size))\n"
+        "    return _original_apply_style(\n"
+        "        _FigureStyle(font_size=_font_size),\n"
+        "        domain_profile=active_domain,\n"
+        "    )\n\n"
         "def _save_medium(fig, output, dpi):\n"
         "    current_width, current_height = map(float, fig.get_size_inches())\n"
         "    width = _width_in\n"
@@ -79,17 +103,21 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
         "    return [str(path) for path in _finalize_figure(\n"
         "        fig, output, dpi=dpi, close=True, transparent=_transparent\n"
         "    )]\n\n"
+        f"_render_options = {extra!r}\n"
+        "if _stats is not None:\n"
+        "    _render_options = {**_render_options, 'stats': _stats}\n"
         "_tp.apply_publication_style = _apply_medium_style\n"
         "_tp._save = _save_medium\n"
         "try:\n"
         f"    _tp.render_template({str(template_id)!r}, {str(data)!r}, {str(output)!r}, "
-        f"delimiter={str(delimiter)!r}, dpi={dpi}, options={extra!r})\n"
+        f"delimiter={str(delimiter)!r}, dpi={dpi}, options=_render_options)\n"
         "finally:\n"
         "    _tp.apply_publication_style = _original_apply_style\n"
         "    _tp._save = _original_save\n",
         encoding="utf-8",
     )
 
+    analysis = {"domain_profile": domain_literal} if domain_literal is not None else None
     return adapter_plan(
         renderer_id="matplotlib",
         figure_type=str(spec["figure_type"]),
@@ -101,4 +129,5 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
             "Core template render; no external scientific renderer dependency.",
             "Medium-specific canvas, typography, and transparency are applied at render time without changing scientific data/options.",
         ],
+        analysis=analysis,
     )

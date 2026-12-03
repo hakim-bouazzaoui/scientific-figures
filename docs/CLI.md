@@ -46,12 +46,13 @@ scifig audit results/fig2.pdf results/fig2.png results/fig2.svg \
   --geometry .scifig/figures/fig2/geometry.json \
   --palette .scifig/paper-palette.yaml \
   --contract .scifig/figures/fig2/contract.yaml \
+  --stats .scifig/figures/fig2/stats.json \
   --qa-dir results/qc \
   --report .scifig/figures/fig2/audit.json \
   --strict
 ```
 
-The auditor inspects rasters (including physical PNG `pHYs` DPI against `--min-dpi`), PDFs (extractable text, fonts, replacement glyphs, physical `width_mm`/`height_mm`, span `min_font_pt`/`max_font_pt`, and text collisions), `.svg` masters (valid XML, `viewBox`, text extraction, replacement glyphs, external `<image>` hrefs, and typography tics), optional `--journal-profile` compliance, declared panel alignment in physical points, palette contrast/perceptual separation, and contract-level accessibility declarations. By default only errors return exit code `2`; passing `--strict` turns any warning or error into a blocking exit code `2` gate. The 1.5 pt alignment tolerance is an internal QC target, not a journal rule.
+The auditor inspects rasters (including physical PNG `pHYs` DPI against `--min-dpi`), PDFs (extractable text, fonts, replacement glyphs, physical `width_mm`/`height_mm`, span `min_font_pt`/`max_font_pt`, and text collisions), `.svg` masters (valid XML, `viewBox`, text extraction, replacement glyphs, external `<image>` hrefs, and typography tics), optional `--journal-profile` compliance, declared panel alignment in physical points, palette contrast/perceptual separation, contract-level accessibility (`contract_accessibility`), and statistical integrity (`contract_statistics`, verifying `stats_sha256` drift, explicit error-bar types, multiple-testing corrections, and mandatory explicit p-values in survival/oncology). By default only errors return exit code `2`; passing `--strict` turns any warning or error into a blocking exit code `2` gate. The 1.5 pt alignment tolerance is an internal QC target, not a journal rule.
 
 ### Export an SVG master to embedded-font PDF and exact-DPI PNG
 
@@ -70,6 +71,7 @@ scifig export-svg results/fig2.svg \
 scifig manifest .scifig/figures/fig2/contract.yaml \
   --renderer matplotlib \
   --palette .scifig/paper-palette.yaml \
+  --stats .scifig/figures/fig2/stats.json \
   --input data/fig2.tsv \
   --code scripts/fig2.py \
   --output results/fig2.pdf \
@@ -80,7 +82,7 @@ scifig manifest .scifig/figures/fig2/contract.yaml \
 scifig repro-check .scifig/figures/fig2/manifest.json
 ```
 
-The manifest records contract/palette hashes, input/code/output hashes, renderer identity/version, command, Python/platform information, and key package versions. `repro-check` fails when a recorded file or bound contract/palette has drifted.
+The manifest records contract/palette/stats hashes, input/code/output hashes, renderer identity/version, command, Python/platform information, and key package versions (including optional `scipy`, `statsmodels`, and `lifelines` when installed). `repro-check` fails when a recorded file or bound contract/palette/stats artifact has drifted.
 
 ## 6. Package a frozen figure
 
@@ -221,4 +223,36 @@ scifig journal verify .scifig/journals/target.json \
 
 A profile cannot be marked `verified` without recorded sources, access date, and explicit requirements. The tool never treats remembered journal conventions as verified policy.
 
-See `docs/ORCHESTRATION.md` for the V1.3 workflow in more detail.
+## 14. Run renderer-independent biomedical statistics (`scifig stats`)
+
+Optional extras (`pip install -e '.[stats]'` for `scipy`/`statsmodels`; `pip install -e '.[survival]'` for `lifelines`) power the autonomous `scifig stats` CLI while keeping `list-methods` and `validate` dependency-free:
+
+```bash
+# Discover all methods, required/optional flags, and external R LMM/GLMM import workflow
+scifig stats list-methods
+
+# Descriptive, 2-group/paired/omnibus/post-hoc, categorical, correlation, regression, dose-response
+scifig stats describe data.tsv --group arm --value score --out stats.json
+scifig stats compare data.tsv --method welch_t --group arm --value score --out stats.json
+scifig stats compare data.tsv --method anova --posthoc tukey --group arm --value score --out stats.json
+scifig stats categorical data.tsv --method fisher --row arm --col response --out stats.json
+scifig stats correlate data.tsv --method spearman --x x --y y --out stats.json
+scifig stats regress data.tsv --model logistic --y outcome --x arm age --out stats.json
+scifig stats dose-response assay.tsv --dose conc --response viability --model 4pl --out stats.json
+
+# Survival (lifelines) and clinical agreement (Bland-Altman, Kappa, explicit Shrout & Fleiss ICC)
+scifig stats survival km.tsv --method km_logrank --duration months --event event --group arm --out stats.json
+scifig stats survival cox.tsv --method cox_ph --duration months --event event --covariates arm,age --out stats.json
+scifig stats agreement raters.tsv --method icc --icc-model "ICC(2,1)" --cols r1,r2,r3,r4 --out stats.json
+
+# Validate internal or external (R lme4/glmmTMB/DESeq2) stats.json
+scifig stats validate stats.json
+scifig stats validate r_lmm.json --import-external --source-file cohort.tsv --out stats.json
+
+# Audit statistical integrity and bind stats.json SHA-256 into reproducibility manifest
+scifig audit results/fig.pdf --contract contract.yaml --stats stats.json --strict
+scifig manifest contract.yaml --renderer matplotlib --stats stats.json --output results/fig.pdf --write manifest.json
+```
+
+See `references/biomedical-stats.md` and `docs/ORCHESTRATION.md` for details.
+

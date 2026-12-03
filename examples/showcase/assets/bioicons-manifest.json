@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "provider": "bioicons",
+  "assets": [
+    {
+      "id": "bioicons:Marcel_Tisch/96_well_plate_cells",
+      "name": "96_well_plate_cells",
+      "author": "Marcel Tisch",
+      "license": "CC0-1.0",
+      "source": "https://bioicons.com/icons/cc-0/Cell_culture/Marcel_Tisch/96_well_plate_cells.svg",
+      "modified": true,
+      "modification_note": "Harmonized SVG CSS fills and strokes to manuscript palette",
+      "used_in": [
+        "examples/showcase/fig_showcase.py#panel-a"
+      ],
+      "tags": [
+        "assay",
+        "screening",
+        "pharmacology"
+      ],
+      "local_file": "examples/showcase/assets/icons/96_well_plate_cells.svg",
+      "sha256": "e6777f60906acba309e00c3361f9d4d85d2b1630eff9651ac7e9e157f21cd948"
+    },
+    {
+      "id": "bioicons:Marcel_Tisch/CRISPR_Cas9",
+      "name": "CRISPR_Cas9",
+      "author": "Marcel Tisch",
+      "license": "CC0-1.0",
+      "source": "https://bioicons.com/icons/cc-0/Genetics/Marcel_Tisch/CRISPR_Cas9.svg",
+      "modified": true,
+      "modification_note": "Harmonized SVG CSS fills and strokes to manuscript palette",
+      "used_in": [
+        "examples/showcase/fig_showcase.py#panel-a"
+      ],
+      "tags": [
+        "crispr",
+        "cas9",
+        "gene-editing"
+      ],
+      "local_file": "examples/showcase/assets/icons/CRISPR_Cas9.svg",
+      "sha256": "8784c3f6bae77c1f7cb96271391ee7fd2d9fac1078416c23eb86bc374b36f936"
+    },
+    {
+      "id": "bioicons:Marcel_Tisch/blood_sample_tube",
+      "name": "blood_sample_tube",
+      "author": "Marcel Tisch",
+      "license": "CC0-1.0",
+      "source": "https://bioicons.com/icons/cc-0/Blood_Immunology/Marcel_Tisch/blood_sample_tube.svg",
+      "modified": true,
+      "modification_note": "Harmonized SVG CSS fills and strokes to manuscript palette",
+      "used_in": [
+        "examples/showcase/fig_showcase.py#panel-a"
+      ],
+      "tags": [
+        "cohort",
+        "biopsy",
+        "sample"
+      ],
+      "local_file": "examples/showcase/assets/icons/blood_sample_tube.svg",
+      "sha256": "ab20de07cf386e2f5a63b2ff4cce8cebb37aa4a156d9e87e95f777115308d63b"
+    },
+    {
+      "id": "bioicons:Marcel_Tisch/embedded_organoid",
+      "name": "embedded_organoid",
+      "author": "Marcel Tisch",
+      "license": "CC0-1.0",
+      "source": "https://bioicons.com/icons/cc-0/Cell_culture/Marcel_Tisch/embedded_organoid.svg",
+      "modified": true,
+      "modification_note": "Harmonized SVG CSS fills and strokes to manuscript palette",
+      "used_in": [
+        "examples/showcase/fig_showcase.py#panel-a"
+      ],
+      "tags": [
+        "organoid",
+        "3d-culture",
+        "biology"
+      ],
+      "local_file": "examples/showcase/assets/icons/embedded_organoid.svg",
+      "sha256": "cc2c643693cebc89aeb091252b5733be0be9e53375604bdfe4c4ba05f5eac75e"
+    },
+    {
+      "id": "bioicons:Marcel_Tisch/sequence_histogram",
+      "name": "sequence_histogram",
+      "author": "Marcel Tisch",
+      "license": "CC0-1.0",
+      "source": "https://bioicons.com/icons/cc-0/Genetics/Marcel_Tisch/sequence_histogram.svg",
+      "modified": true,
+      "modification_note": "Harmonized SVG CSS fills and strokes to manuscript palette",
+      "used_in": [
+        "examples/showcase/fig_showcase.py#panel-a"
+      ],
+      "tags": [
+        "sequencing",
+        "chromatogram",
+        "genomics"
+      ],
+      "local_file": "examples/showcase/assets/icons/sequence_histogram.svg",
+      "sha256": "8ed60b26ab24f03dc4ac9730c83e07c4ee55f827a5d4079ad9109999895c2157"
+    }
+  ]
+}

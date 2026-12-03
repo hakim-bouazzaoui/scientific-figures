@@ -1,0 +1,97 @@
+"""Composable, Fignimble-safe Matplotlib plotting primitives."""
+
+from . import core as _core
+from .annotations import add_stat_brackets, format_pvalue
+from .clinical import (
+    make_bland_altman,
+    make_forest_plot,
+    make_forest_plot_clinical,
+    make_kaplan_meier,
+    make_proportions_plot,
+    make_spider_plot,
+    make_swimmer_plot,
+    make_waterfall_plot,
+)
+from .core import (
+    AxesTarget,
+    make_grouped_bar,
+    make_heatmap,
+    make_scatter,
+    make_trend,
+    subdivide_axes,
+)
+from .experimental import (
+    make_bar_with_points,
+    make_box_plot,
+    make_column_scatter,
+    make_dose_response,
+    make_estimation_plot,
+    make_grouped_scatter,
+    make_paired_plot,
+    make_summary_errorbar,
+    make_superplot,
+    make_violin_plot,
+    make_xy_kinetics,
+)
+from .genomics import (
+    DE_PRESETS,
+    SBS96_BASES,
+    SBS96_CHANNELS,
+    SBS96_CLASS_COLORS,
+    SBS96_CLASSES,
+    make_enrichment_dotplot,
+    make_ma_plot,
+    make_manhattan_plot,
+    make_mutational_spectrum,
+    make_pca_plot,
+    make_qq_plot,
+    make_scree_plot,
+    make_volcano_plot,
+)
+
+# Keep strict object identity across scifig.make_forest_plot,
+# scifig.plots.make_forest_plot, and scifig.plots.core.make_forest_plot.
+_core.make_forest_plot = make_forest_plot
+
+__all__ = [
+    "AxesTarget",
+    "DE_PRESETS",
+    "SBS96_BASES",
+    "SBS96_CHANNELS",
+    "SBS96_CLASSES",
+    "SBS96_CLASS_COLORS",
+    "add_stat_brackets",
+    "format_pvalue",
+    "make_bar_with_points",
+    "make_bland_altman",
+    "make_box_plot",
+    "make_column_scatter",
+    "make_dose_response",
+    "make_enrichment_dotplot",
+    "make_estimation_plot",
+    "make_forest_plot",
+    "make_forest_plot_clinical",
+    "make_grouped_bar",
+    "make_grouped_scatter",
+    "make_heatmap",
+    "make_kaplan_meier",
+    "make_ma_plot",
+    "make_manhattan_plot",
+    "make_mutational_spectrum",
+    "make_paired_plot",
+    "make_pca_plot",
+    "make_proportions_plot",
+    "make_qq_plot",
+    "make_scatter",
+    "make_scree_plot",
+    "make_spider_plot",
+    "make_summary_errorbar",
+    "make_superplot",
+    "make_swimmer_plot",
+    "make_trend",
+    "make_violin_plot",
+    "make_volcano_plot",
+    "make_waterfall_plot",
+    "make_xy_kinetics",
+    "subdivide_axes",
+]

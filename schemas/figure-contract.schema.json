@@ -80,7 +80,42 @@
       },
       "additionalProperties": true
     },
-    "statistics": {"type": "object"},
+    "statistics": {
+      "type": "object",
+      "properties": {
+        "stats_file": {"type": ["string", "null"], "minLength": 1},
+        "results_file": {"type": ["string", "null"], "minLength": 1},
+        "stats_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "experimental_unit": {"type": ["string", "null"]},
+        "paired": {"type": ["boolean", "null"]},
+        "replicate_structure": {
+          "type": ["string", "null"],
+          "enum": ["independent", "biological_and_technical", "repeated_measures", "clustered", null]
+        },
+        "error_bar_type": {
+          "type": ["string", "null"],
+          "enum": ["SD", "SEM", "IQR", "CI95", "CI", "range", "none", null]
+        },
+        "tests_declared": {
+          "type": ["array", "null"],
+          "items": {"type": "string", "minLength": 1}
+        },
+        "multiple_testing_correction": {"type": ["string", "null"]},
+        "annotation_style": {
+          "type": ["string", "null"],
+          "enum": ["explicit_p", "stars", "none", null]
+        },
+        "domain_context": {
+          "type": ["string", "null"],
+          "enum": ["experimental", "clinical", "survival", "oncology", "genomics", null]
+        },
+        "normality_gate_used": {"type": ["boolean", "null"]},
+        "evaluable_denominator_note": {"type": ["string", "null"]},
+        "missing_data_handling": {"type": ["string", "null"]},
+        "alpha": {"type": ["number", "null"], "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      },
+      "additionalProperties": true
+    },
     "accessibility": {
       "type": "object",
       "properties": {

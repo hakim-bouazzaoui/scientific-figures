@@ -30,17 +30,26 @@ The core PDF collision screen detects overlapping extracted text words and can w
 
 Color QC includes sRGB contrast against a declared background and CIELAB Delta-E screening between categorical colors. Delta-E is not a color-vision-deficiency simulation. A Figure Contract can also declare whether color is the only encoding and list redundant encodings such as labels, markers, line styles, or hatching. Web contracts are warned when alt text is absent.
 
+## Statistical integrity (`audit_statistics_contract`)
+
+When a Figure Contract is passed to `scifig audit --contract <contract.yaml>` (with optional `--stats <stats.json>`), `audit_statistics_contract()` checks statistical integrity invariants and reports findings under the `contract_statistics` key (alongside `contract_accessibility`), without blocking legacy contracts that declare `"statistics": {}`:
+
+- **Blocking errors**: malformed `statistics` block, missing or schema-invalid `stats_file`, `stats_sha256` hash drift against the referenced `stats.json`, star-only notation (`annotation_style: "stars"`) in `survival` or `oncology` contexts (where explicit p-values are mandatory), and non-finite or out-of-range comparison p-values.
+- **Advisory warnings** (blocking under `--strict`): unlabeled error bars (`error_bar_type` absent), `normality_gate_used: true`, multiple pairwise comparisons lacking `multiple_testing_correction` or `p_adjusted`, possible pseudoreplication when `replicate_structure: "biological_and_technical"` pools technical replicates, unmapped comparison groups, and undocumented missingness/denominators.
+
 ## Reproducibility
 
 Final figures should have a manifest binding:
 
 - Figure Contract hash;
 - frozen paper palette hash when used;
+- validated `stats.json` hash when statistical analyses are attached (`--stats`);
 - raw/derived input hashes relevant to the figure;
 - plotting/analysis code hashes;
 - output hashes;
 - renderer and renderer version when known;
 - invocation command when reproducible from a command;
-- Python/platform and key package versions.
+- Python/platform and key package versions (including optional `scipy`, `statsmodels`, and `lifelines` when installed).
 
-Reproducibility drift in recorded data/code/output hashes must be resolved explicitly, not by silently refreshing hashes. Paper-palette drift is different: palettes are allowed to evolve through a deliberate thaw/edit/re-freeze cycle, producing a new snapshot hash and requiring only the affected figures to be re-bound/regenerated.
+Reproducibility drift in recorded data/code/stats/output hashes must be resolved explicitly, not by silently refreshing hashes. Paper-palette drift is different: palettes are allowed to evolve through a deliberate thaw/edit/re-freeze cycle, producing a new snapshot hash and requiring only the affected figures to be re-bound/regenerated.
+

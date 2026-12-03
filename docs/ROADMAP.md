@@ -1,9 +1,9 @@
 # Roadmap
 
-## V1.0 — core contracts, routing, QC, and quantitative renderer
+## V1.0: core contracts, routing, QC, and quantitative renderer
 
 - [x] LLM-agnostic architecture
-- [x] clean house-style implementation
+- [x] house-style implementation
 - [x] core Matplotlib export helpers
 - [x] physical-point panel labels
 - [x] basic plot helpers
@@ -24,7 +24,7 @@
 - [x] reproducibility packaging with checksums
 - [x] runtime registry/schemas/style profiles packaged for normal wheel installs
 
-## V1.1 — biomedical and genomic adapters
+## V1.1: biomedical and genomic adapters
 
 - [x] pyCirclize plan/execution adapter (currently chord, Circos, circular-genome)
 - [x] pyGenomeTracks config/CLI adapter
@@ -36,18 +36,18 @@
 - [x] external `viz-bio-cell-mol` handoff contract preserving DATA/MODEL/ILLUSTRATION
 - [x] adapter-backed `scifig render` layer; plan-only by default, explicit `--execute`, never installs dependencies silently
 
-Coverage is deliberately explicit rather than pretending every upstream function is wrapped. New subtypes can be added to the same render-spec/adapter contract without changing the core architecture.
+Coverage is explicit rather than wrapping every upstream function blindly. New subtypes can be added to the same render-spec/adapter contract without changing the core architecture.
 
-## V1.2 — reusable figure catalog
+## V1.2: reusable figure catalog
 
-The catalog is operational and exposes status per template: `ready`, `adapter-ready`, or `scaffold-only` when a future template still lacks a renderer.
+The catalog tracks status per template: `ready`, `adapter-ready`, or `scaffold-only` when a future template still lacks a renderer.
 
 - [x] ROC / PR / calibration / confusion matrix
 - [x] general distribution template family (box, violin, grouped/ungrouped histogram)
 - [x] paired longitudinal change
 - [x] longitudinal patient/treatment timeline
-- [x] Kaplan–Meier (descriptive KM; no fabricated CI/log-rank p-value)
-- [x] simple forest plot + advanced forestplot-R template
+- [x] Kaplan-Meier (descriptive KM without fabricated p-values, plus full lifelines CI/log-rank/risk-table support via `stats.json`)
+- [x] simple forest plot + clinical unified forest plot (OR/RR/HR/MD, log scale, table columns) + advanced forestplot-R template
 - [x] complex heatmap / oncoprint through ComplexHeatmap
 - [x] annotated multi-omics ComplexHeatmap preset with sample/feature annotations and explicit split fields
 - [x] genomic tracks through pyGenomeTracks
@@ -64,7 +64,7 @@ The catalog is operational and exposes status per template: `ready`, `adapter-re
 
 See `docs/TEMPLATES.md` for required columns, scientific limitations, and execution status.
 
-## V1.3 — paper- and presentation-level orchestration
+## V1.3: paper- and presentation-level orchestration
 
 - [x] figure-set manifest
 - [x] advisory cross-figure typography/palette consistency audit
@@ -76,6 +76,22 @@ See `docs/TEMPLATES.md` for required columns, scientific limitations, and execut
 - [x] medium parameters applied at Matplotlib render time rather than raster-resizing finished figures
 
 See `docs/ORCHESTRATION.md` for commands, guarantees, and limitations.
+
+## V1.4: biomedical statistics and experimental, clinical, and genomic plotting
+
+- [x] `src/scifig/stats/` engine with lazy optional `[stats]` (`scipy`, `statsmodels`) and `[survival]` (`lifelines`) extras
+- [x] schema-validated `stats.json` (`schemas/stats-result.schema.json`) with external R/Python import (`lme4`/`glmmTMB`/`DESeq2`/`edgeR`/`limma`)
+- [x] `scifig stats` CLI (`list-methods`, `describe`, `compare`, `categorical`, `correlate`, `regress`, `dose-response`, `survival`, `agreement`, `validate`)
+- [x] modular `src/scifig/plots/` package (`core`, `annotations`, `experimental`, `clinical`, `genomics`) with `subdivide_axes()` for Fignimble composition
+- [x] Nature/NEJM p-value annotation policy (`explicit_p` default, mandatory in `survival`/`oncology`, opt-in stars in experimental biology, anti-collision brackets)
+- [x] 9 experimental biology primitives (column scatter/beeswarm, summary errorbar, bar+points, box/violin+points, paired, grouped scatter, SuperPlot, estimation plot, XY kinetics, 4PL/3PL dose-response)
+- [x] 7 clinical and oncology primitives (Kaplan-Meier + censoring/CI/risk table, unified forest plot, Bland-Altman, waterfall, swimmer, spider, proportions CI)
+- [x] 8 genetics and genomics primitives (Volcano & MA with DESeq2/edgeR/limma presets, Manhattan & QQ with >5000-point rasterization, PCA & scree, SBS96 mutational spectrum, enrichment dot plot)
+- [x] optional `style.domain_profile: "biomedical"` (`styles/domain/biomedical.yaml`) without locking palette, dimensions, or journal typography
+- [x] statistical integrity QC (`audit_statistics_contract` under `contract_statistics`) and manifest `--stats` SHA-256 provenance binding
+- [x] expanded reusable catalog (47 templates) and numerical verification against SciPy, statsmodels, and lifelines
+
+See `references/biomedical-stats.md` and `docs/TEMPLATES.md` for full details.
 
 ## Editorial-quality visual guidance
 

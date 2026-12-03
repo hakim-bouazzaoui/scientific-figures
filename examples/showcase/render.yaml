@@ -1,0 +1,12 @@
+schema_version: 1
+renderer_id: fignimble
+figure_type: multipanel
+inputs:
+  figure: examples/showcase/fig_showcase.py
+output:
+  path: docs/assets/example-multipanel.png
+  dpi: 300
+options:
+  project_dir: examples/showcase
+  domain_profile: biomedical
+  strict_preflight: false

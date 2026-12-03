@@ -1,9 +1,9 @@
-"""Core Matplotlib renderers for reusable clinical/genetic/model templates."""
+"""Core Matplotlib renderers for reusable clinical/genetic/experimental/model templates."""
 
 from __future__ import annotations
 
 import csv
-from collections import defaultdict
+import inspect
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +11,33 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from .export import finalize_figure
+from .plots import (
+    make_bar_with_points,
+    make_bland_altman,
+    make_box_plot,
+    make_column_scatter,
+    make_dose_response,
+    make_enrichment_dotplot,
+    make_estimation_plot,
+    make_forest_plot,
+    make_grouped_scatter,
+    make_kaplan_meier,
+    make_ma_plot,
+    make_manhattan_plot,
+    make_mutational_spectrum,
+    make_paired_plot,
+    make_pca_plot,
+    make_proportions_plot,
+    make_qq_plot,
+    make_spider_plot,
+    make_summary_errorbar,
+    make_superplot,
+    make_swimmer_plot,
+    make_violin_plot,
+    make_volcano_plot,
+    make_waterfall_plot,
+    make_xy_kinetics,
+)
 from .style import PALETTE, apply_publication_style
 
 
@@ -42,6 +69,11 @@ def _save(fig, output: str | Path, dpi: int) -> list[str]:
     # changing its dimensions (unlike bbox_inches="tight").
     fig.tight_layout(pad=1.2)
     return [str(path) for path in finalize_figure(fig, output, dpi=dpi, close=True)]
+
+
+# ---------------------------------------------------------------------------
+# Model / AI performance templates
+# ---------------------------------------------------------------------------
 
 
 def _roc(rows: list[dict[str, str]], output: str | Path, dpi: int):
@@ -86,7 +118,13 @@ def _pr(rows: list[dict[str, str]], output: str | Path, dpi: int):
     prevalence = positives / len(y)
     fig, ax = plt.subplots(figsize=(5.2, 4.6))
     ax.step(recall, precision, where="post", label=f"AUPRC (trapezoidal) = {auprc:.3f}")
-    ax.axhline(prevalence, ls="--", lw=1.2, color=PALETTE.get("gray_mid", "#767676"), label=f"Prevalence = {prevalence:.3f}")
+    ax.axhline(
+        prevalence,
+        ls="--",
+        lw=1.2,
+        color=PALETTE.get("gray_mid", "#767676"),
+        label=f"Prevalence = {prevalence:.3f}",
+    )
     ax.set(xlabel="Recall", ylabel="Precision", xlim=(0, 1), ylim=(0, 1))
     ax.legend(frameon=False, loc="lower left")
     return fig
@@ -133,45 +171,28 @@ def _confusion(rows: list[dict[str, str]], output: str | Path, dpi: int):
     return fig
 
 
-def _distribution_box(rows: list[dict[str, str]], output: str | Path, dpi: int):
+# ---------------------------------------------------------------------------
+# Distributions & experimental biology templates
+# ---------------------------------------------------------------------------
+
+
+def _distribution_box(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
     _require(rows, ["group", "value"])
-    groups = list(dict.fromkeys(row["group"] for row in rows))
-    values = [[float(row["value"]) for row in rows if row["group"] == group] for group in groups]
-    fig, ax = plt.subplots(figsize=(max(5.2, 0.8 * len(groups) + 2.6), 4.8))
-    box = ax.boxplot(values, patch_artist=True, showfliers=False)
-    ax.set_xticks(range(1, len(groups) + 1), labels=groups)
-    for patch in box["boxes"]:
-        patch.set(facecolor="white", edgecolor=PALETTE["blue_main"], linewidth=1.5)
-    for key in ("whiskers", "caps", "medians"):
-        for artist in box[key]:
-            artist.set(color=PALETTE["blue_main"], linewidth=1.4)
-    for index, group_values in enumerate(values, start=1):
-        if not group_values:
-            continue
-        offsets = np.linspace(-0.08, 0.08, len(group_values)) if len(group_values) > 1 else np.array([0.0])
-        ax.scatter(index + offsets, group_values, s=24, alpha=0.6, color=PALETTE["blue_secondary"], zorder=3)
-    ax.set_ylabel("Value")
+    groups = [row["group"] for row in rows]
+    values = [row["value"] for row in rows]
+    n_groups = len(dict.fromkeys(groups))
+    fig, ax = plt.subplots(figsize=(max(5.2, 0.8 * n_groups + 2.6), 4.8))
+    make_box_plot(ax, groups, values, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
     return fig
 
 
-def _distribution_violin(rows: list[dict[str, str]], output: str | Path, dpi: int):
+def _distribution_violin(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
     _require(rows, ["group", "value"])
-    groups = list(dict.fromkeys(row["group"] for row in rows))
-    values = [[float(row["value"]) for row in rows if row["group"] == group] for group in groups]
-    if any(len(group_values) < 2 for group_values in values):
-        raise ValueError("violin distribution requires at least two observations per group")
-    fig, ax = plt.subplots(figsize=(max(5.2, 0.8 * len(groups) + 2.6), 4.8))
-    violin = ax.violinplot(values, showmeans=False, showmedians=True, showextrema=True)
-    for body in violin["bodies"]:
-        body.set_facecolor(PALETTE["blue_secondary"])
-        body.set_edgecolor(PALETTE["blue_main"])
-        body.set_alpha(0.45)
-    for key in ("cmedians", "cbars", "cmins", "cmaxes"):
-        if key in violin:
-            violin[key].set_color(PALETTE["blue_main"])
-            violin[key].set_linewidth(1.2)
-    ax.set_xticks(range(1, len(groups) + 1), labels=groups)
-    ax.set_ylabel("Value")
+    groups = [row["group"] for row in rows]
+    values = [row["value"] for row in rows]
+    n_groups = len(dict.fromkeys(groups))
+    fig, ax = plt.subplots(figsize=(max(5.2, 0.8 * n_groups + 2.6), 4.8))
+    make_violin_plot(ax, groups, values, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
     return fig
 
 
@@ -200,21 +221,98 @@ def _distribution_histogram(
     return fig
 
 
-def _paired(rows: list[dict[str, str]], output: str | Path, dpi: int, state_order=None):
+def _paired(rows: list[dict[str, str]], output: str | Path, dpi: int, state_order=None, **kwargs: Any):
     _require(rows, ["subject", "state", "value"])
-    states = state_order or list(dict.fromkeys(row["state"] for row in rows))
-    state_idx = {state: i for i, state in enumerate(states)}
-    by_subject = defaultdict(list)
-    for row in rows:
-        if row["state"] in state_idx:
-            by_subject[row["subject"]].append((state_idx[row["state"]], float(row["value"])))
+    subjects = [row["subject"] for row in rows]
+    states = [row["state"] for row in rows]
+    values = [row["value"] for row in rows]
+    groups = [row["group"] for row in rows] if "group" in rows[0] and any(row.get("group") for row in rows) else None
     fig, ax = plt.subplots(figsize=(6.0, 4.8))
-    for points in by_subject.values():
-        points = sorted(points)
-        ax.plot([p[0] for p in points], [p[1] for p in points], marker="o", alpha=0.55, color=PALETTE["blue_main"])
-    ax.set_xticks(range(len(states)), labels=states)
-    ax.set_ylabel("Value")
+    make_paired_plot(
+        ax,
+        subjects,
+        states,
+        values,
+        state_order=state_order,
+        groups=groups,
+        ylabel=kwargs.pop("ylabel", "Value"),
+        **kwargs,
+    )
     return fig
+
+
+def _column_scatter(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    _require(rows, ["group", "value"])
+    n_groups = len(dict.fromkeys(row["group"] for row in rows))
+    fig, ax = plt.subplots(figsize=(max(5.2, 0.85 * n_groups + 2.4), 4.8))
+    make_column_scatter(ax, rows, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
+    return fig
+
+
+def _summary_errorbar(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    _require(rows, ["group", "value"])
+    n_groups = len(dict.fromkeys(row["group"] for row in rows))
+    fig, ax = plt.subplots(figsize=(max(5.2, 0.85 * n_groups + 2.4), 4.8))
+    make_summary_errorbar(ax, rows, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
+    return fig
+
+
+def _bar_points(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    _require(rows, ["group", "value"])
+    n_groups = len(dict.fromkeys(row["group"] for row in rows))
+    fig, ax = plt.subplots(figsize=(max(5.2, 0.85 * n_groups + 2.4), 4.8))
+    make_bar_with_points(ax, rows, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
+    return fig
+
+
+def _grouped_scatter(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    _require(rows, ["group", "subgroup", "value"])
+    n_groups = len(dict.fromkeys(row["group"] for row in rows))
+    fig, ax = plt.subplots(figsize=(max(5.8, 1.1 * n_groups + 2.6), 4.8))
+    make_grouped_scatter(ax, rows, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
+    return fig
+
+
+def _superplot(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    _require(rows, ["group", "value"])
+    n_groups = len(dict.fromkeys(row["group"] for row in rows))
+    fig, ax = plt.subplots(figsize=(max(5.6, 0.95 * n_groups + 2.6), 4.8))
+    make_superplot(ax, rows, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
+    return fig
+
+
+def _estimation_plot(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    _require(rows, ["group", "value"])
+    n_groups = len(dict.fromkeys(row["group"] for row in rows))
+    fig = plt.figure(figsize=(6.8, 4.8) if n_groups == 2 else (max(6.2, 1.0 * n_groups + 2.4), 6.2))
+    make_estimation_plot(fig, rows, ylabel=kwargs.pop("ylabel", "Value"), **kwargs)
+    return fig
+
+
+def _xy_kinetics(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(6.2, 4.8))
+    make_xy_kinetics(
+        ax,
+        rows,
+        xlabel=kwargs.pop("xlabel", "Time"),
+        ylabel=kwargs.pop("ylabel", "Response"),
+        **kwargs,
+    )
+    return fig
+
+
+def _dose_response(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    stats = kwargs.pop("stats", None)
+    if stats is not None and "fit_result" not in kwargs:
+        kwargs["fit_result"] = stats
+    fig, ax = plt.subplots(figsize=(6.2, 4.8))
+    make_dose_response(ax, rows, **kwargs)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# Clinical & oncology templates
+# ---------------------------------------------------------------------------
 
 
 def _timeline(rows: list[dict[str, str]], output: str | Path, dpi: int):
@@ -226,7 +324,15 @@ def _timeline(rows: list[dict[str, str]], output: str | Path, dpi: int):
         start = float(item["start"])
         end = float(item["end"])
         y = ymap[item["row"]]
-        ax.barh(y, end - start, left=start, height=0.55, color=PALETTE.get("blue_secondary", "#3775BA"), edgecolor="black", linewidth=0.6)
+        ax.barh(
+            y,
+            end - start,
+            left=start,
+            height=0.55,
+            color=PALETTE.get("blue_secondary", "#3775BA"),
+            edgecolor="black",
+            linewidth=0.6,
+        )
         if item["label"]:
             ax.text((start + end) / 2, y, item["label"], ha="center", va="center", fontsize=8)
     ax.set_yticks(range(len(row_names)), labels=row_names)
@@ -235,47 +341,89 @@ def _timeline(rows: list[dict[str, str]], output: str | Path, dpi: int):
     return fig
 
 
-def _km(rows: list[dict[str, str]], output: str | Path, dpi: int):
+def _km(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
     _require(rows, ["duration", "event"])
-    groups = list(dict.fromkeys(row.get("group") or "All" for row in rows))
-    fig, ax = plt.subplots(figsize=(5.5, 4.8))
-    for group in groups:
-        obs = [(float(row["duration"]), _binary(row["event"])) for row in rows if (row.get("group") or "All") == group]
-        times = sorted({time for time, event in obs if event == 1})
-        survival = 1.0
-        xs = [0.0]
-        ys = [1.0]
-        for time in times:
-            n_risk = sum(1 for duration, _ in obs if duration >= time)
-            n_events = sum(1 for duration, event in obs if duration == time and event == 1)
-            if n_risk:
-                next_survival = survival * (1 - n_events / n_risk)
-                xs.extend([time, time])
-                ys.extend([survival, next_survival])
-                survival = next_survival
-        if obs:
-            xs.append(max(duration for duration, _ in obs))
-            ys.append(survival)
-        ax.step(xs, ys, where="post", label=str(group))
-    ax.set(xlabel="Time", ylabel="Survival probability", ylim=(0, 1.02))
-    if len(groups) > 1:
-        ax.legend(frameon=False)
+    show_rt = bool(kwargs.get("risk_table") or kwargs.get("show_risk_table"))
+    if show_rt:
+        fig = plt.figure(figsize=(6.8, 5.8))
+        make_kaplan_meier(fig, rows, **kwargs)
+    else:
+        fig, ax = plt.subplots(figsize=(5.8, 4.8))
+        make_kaplan_meier(ax, rows, **kwargs)
     return fig
 
 
-def _forest(rows: list[dict[str, str]], output: str | Path, dpi: int, null: float = 1.0):
+def _forest(rows: list[dict[str, str]], output: str | Path, dpi: int, null: float = 1.0, **kwargs: Any):
     _require(rows, ["label", "estimate", "lower", "upper"])
     labels = [row["label"] for row in rows]
     estimate = np.array([float(row["estimate"]) for row in rows])
     lower = np.array([float(row["lower"]) for row in rows])
     upper = np.array([float(row["upper"]) for row in rows])
-    y = np.arange(len(rows))[::-1]
-    fig, ax = plt.subplots(figsize=(6.2, max(3.5, 0.42 * len(rows) + 1.5)))
-    ax.errorbar(estimate, y, xerr=np.vstack([estimate - lower, upper - estimate]), fmt="o", capsize=3, color=PALETTE["blue_main"])
-    ax.axvline(null, ls="--", lw=1.2, color=PALETTE.get("gray_mid", "#767676"))
-    ax.set_yticks(y, labels=labels)
-    ax.set_xlabel("Effect estimate")
+    p_values = (
+        [float(row["p"]) if row.get("p") not in (None, "") else None for row in rows]
+        if "p" in rows[0]
+        else (
+            [float(row["pvalue"]) if row.get("pvalue") not in (None, "") else None for row in rows]
+            if "pvalue" in rows[0]
+            else None
+        )
+    )
+    n_values = (
+        [int(float(row["n"])) if row.get("n") not in (None, "") else None for row in rows]
+        if "n" in rows[0]
+        else None
+    )
+    fig, ax = plt.subplots(figsize=(max(6.2, 7.0 if kwargs.get("show_table") else 6.2), max(3.5, 0.45 * len(rows) + 1.5)))
+    make_forest_plot(
+        ax,
+        labels,
+        estimate,
+        lower,
+        upper,
+        null_value=kwargs.pop("null_value", null),
+        p_values=kwargs.pop("p_values", p_values),
+        n_values=kwargs.pop("n_values", n_values),
+        xlabel=kwargs.pop("xlabel", "Effect estimate"),
+        **kwargs,
+    )
     return fig
+
+
+def _bland_altman(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(6.2, 4.8))
+    make_bland_altman(ax, rows, **kwargs)
+    return fig
+
+
+def _waterfall(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(max(6.4, 0.3 * len(rows) + 2.5), 4.6))
+    make_waterfall_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _swimmer(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    n_pat = len(dict.fromkeys(row.get("patient") or row.get("subject") or row.get("id") or str(i) for i, row in enumerate(rows)))
+    fig, ax = plt.subplots(figsize=(7.6, max(3.6, 0.42 * n_pat + 1.6)))
+    make_swimmer_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _spider(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(6.4, 4.8))
+    make_spider_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _proportions(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    n_grp = len(dict.fromkeys(row.get("group") or str(i) for i, row in enumerate(rows)))
+    fig, ax = plt.subplots(figsize=(max(5.4, 0.9 * n_grp + 2.4), 4.8))
+    make_proportions_plot(ax, rows, **kwargs)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# Genetics & genomics templates
+# ---------------------------------------------------------------------------
 
 
 def _cnv(rows: list[dict[str, str]], output: str | Path, dpi: int):
@@ -295,7 +443,12 @@ def _cnv(rows: list[dict[str, str]], output: str | Path, dpi: int):
         centers.append(offsets[chromosome] + max_end / 2)
         color = PALETTE["blue_main"] if i % 2 == 0 else PALETTE.get("blue_secondary", "#3775BA")
         for row in subset:
-            ax.plot([offsets[chromosome] + float(row["start"]), offsets[chromosome] + float(row["end"])], [float(row["value"])] * 2, color=color, lw=2.0)
+            ax.plot(
+                [offsets[chromosome] + float(row["start"]), offsets[chromosome] + float(row["end"])],
+                [float(row["value"])] * 2,
+                color=color,
+                lw=2.0,
+            )
     ax.set_xticks(centers, labels=chromosomes, rotation=45, ha="right")
     ax.set_ylabel("Copy-number signal")
     ax.axhline(0, color=PALETTE.get("gray_mid", "#767676"), lw=1)
@@ -338,6 +491,55 @@ def _signature(rows: list[dict[str, str]], output: str | Path, dpi: int):
     return fig
 
 
+def _volcano(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(6.4, 5.2))
+    make_volcano_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _ma_plot(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(6.4, 4.8))
+    make_ma_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _manhattan(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(9.2, 4.4))
+    make_manhattan_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _qq_plot(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(5.2, 5.0))
+    make_qq_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _pca_variance(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    show_scree = bool(kwargs.get("show_scree", False))
+    if show_scree:
+        fig = plt.figure(figsize=(8.4, 4.6))
+        make_pca_plot(fig, rows, **kwargs)
+    else:
+        fig, ax = plt.subplots(figsize=(6.0, 5.0))
+        make_pca_plot(ax, rows, **kwargs)
+    return fig
+
+
+def _mutational_spectrum(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    fig, ax = plt.subplots(figsize=(10.5, 4.2))
+    make_mutational_spectrum(ax, rows, **kwargs)
+    return fig
+
+
+def _enrichment_dotplot(rows: list[dict[str, str]], output: str | Path, dpi: int, **kwargs: Any):
+    top_n = int(kwargs.get("top_n", 20))
+    n_rows = min(len(rows), top_n)
+    fig, ax = plt.subplots(figsize=(8.6, max(4.4, 0.36 * n_rows + 1.8)))
+    make_enrichment_dotplot(ax, rows, **kwargs)
+    return fig
+
+
 _RENDERERS = {
     "roc": _roc,
     "pr": _pr,
@@ -347,13 +549,48 @@ _RENDERERS = {
     "distribution-violin": _distribution_violin,
     "distribution-histogram": _distribution_histogram,
     "paired-change": _paired,
+    "column-scatter": _column_scatter,
+    "summary-errorbar": _summary_errorbar,
+    "bar-points": _bar_points,
+    "grouped-scatter": _grouped_scatter,
+    "superplot": _superplot,
+    "estimation-plot": _estimation_plot,
+    "xy-kinetics": _xy_kinetics,
+    "dose-response": _dose_response,
     "patient-timeline": _timeline,
     "kaplan-meier": _km,
     "forest-simple": _forest,
+    "bland-altman": _bland_altman,
+    "waterfall": _waterfall,
+    "swimmer": _swimmer,
+    "spider-trajectory": _spider,
+    "proportions-ci": _proportions,
     "cnv-profile": _cnv,
     "variant-lollipop": _lollipop,
     "signature-exposure": _signature,
+    "volcano": _volcano,
+    "ma-plot": _ma_plot,
+    "manhattan": _manhattan,
+    "qq-plot": _qq_plot,
+    "pca-variance": _pca_variance,
+    "mutational-spectrum": _mutational_spectrum,
+    "enrichment-dotplot": _enrichment_dotplot,
 }
+
+
+def _apply_style(domain_profile: str | None) -> None:
+    if domain_profile is None:
+        apply_publication_style()
+        return
+    sig = inspect.signature(apply_publication_style)
+    accepts_domain = "domain_profile" in sig.parameters or any(
+        param.kind is inspect.Parameter.VAR_KEYWORD
+        for param in sig.parameters.values()
+    )
+    if accepts_domain:
+        apply_publication_style(domain_profile=domain_profile)
+    else:
+        apply_publication_style()
 
 
 def render_template(
@@ -367,10 +604,37 @@ def render_template(
 ) -> list[str]:
     if template_id not in _RENDERERS:
         raise KeyError(f"no core Matplotlib renderer for template {template_id!r}")
-    apply_publication_style()
-    rows = _read_rows(data, delimiter=delimiter)
     kwargs = dict(options or {})
     kwargs.pop("template_id", None)
     kwargs.pop("delimiter", None)
-    fig = _RENDERERS[template_id](rows, output, dpi, **kwargs)
+    kwargs.pop("palette_path", None)
+    domain_profile = kwargs.pop("domain_profile", None)
+    stats = kwargs.pop("stats", None)
+    annotation_style = kwargs.pop("annotation_style", None)
+    domain_context = kwargs.pop("domain_context", None)
+    _apply_style(domain_profile)
+    rows = _read_rows(data, delimiter=delimiter)
+    renderer = _RENDERERS[template_id]
+    if stats is not None:
+        sig = inspect.signature(renderer)
+        if "stats" in sig.parameters or any(
+            param.kind is inspect.Parameter.VAR_KEYWORD
+            for param in sig.parameters.values()
+        ):
+            kwargs["stats"] = stats
+    if annotation_style is not None:
+        if template_id in {"kaplan-meier", "proportions-ci"}:
+            kwargs.setdefault("p_style", annotation_style)
+        else:
+            bkw = dict(kwargs.get("bracket_kwargs") or {})
+            bkw.setdefault("style", annotation_style)
+            kwargs["bracket_kwargs"] = bkw
+    if domain_context is not None:
+        if template_id in {"proportions-ci", "forest-simple"}:
+            kwargs.setdefault("domain_context", domain_context)
+        elif template_id != "kaplan-meier":
+            bkw = dict(kwargs.get("bracket_kwargs") or {})
+            bkw.setdefault("domain_context", domain_context)
+            kwargs["bracket_kwargs"] = bkw
+    fig = renderer(rows, output, dpi, **kwargs)
     return _save(fig, output, dpi)

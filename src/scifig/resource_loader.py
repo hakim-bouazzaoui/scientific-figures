@@ -45,3 +45,24 @@ def load_medium_profile(purpose: str) -> dict[str, Any]:
     if purpose not in allowed:
         raise KeyError(f"No packaged medium profile for {purpose!r}")
     return resource_yaml(f"medium/{purpose}.yaml")
+
+
+_DOMAIN_PROFILE_RESOURCES: dict[str, str] = {
+    "biomedical": "domain/biomedical.yaml",
+    "domain-biomedical-v1": "domain/biomedical.yaml",
+}
+
+
+def load_domain_profile(name: str) -> dict[str, Any]:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"Domain profile name must be a non-empty string, got {name!r}")
+    token = name.strip()
+    if "/" in token or "\\" in token or ".." in token or "\x00" in token:
+        raise ValueError(f"Unsafe domain profile name: {name!r}")
+    resource_name = _DOMAIN_PROFILE_RESOURCES.get(token)
+    if resource_name is None:
+        available = ", ".join(
+            sorted(k for k in _DOMAIN_PROFILE_RESOURCES if not k.startswith("domain-"))
+        )
+        raise KeyError(f"No packaged domain profile for {name!r}; available: {available}")
+    return resource_yaml(resource_name)

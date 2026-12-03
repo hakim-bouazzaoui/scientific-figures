@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "analysis_id": "posthoc_dunnett",
+  "method": "dunnett",
+  "engine": {
+    "name": "scipy",
+    "version": "1.18.1"
+  },
+  "design": {
+    "experimental_unit": "donor_line",
+    "paired": false,
+    "replicate_structure": "independent",
+    "groups": [
+      "WT",
+      "RAD51C-KO",
+      "BRCA2-KO"
+    ],
+    "control_group": "WT",
+    "domain_context": "experimental"
+  },
+  "sample_sizes": {
+    "total_n": 12,
+    "evaluable_n": 12,
+    "missing_n": 0,
+    "excluded_n": 0,
+    "n_per_group": {
+      "WT": 4,
+      "RAD51C-KO": 4,
+      "BRCA2-KO": 4
+    }
+  },
+  "parameters": {
+    "alternative": "two-sided",
+    "alpha": 0.05,
+    "ci_level": 0.95,
+    "normality_gate_used": false,
+    "correction": "dunnett",
+    "seed": 42
+  },
+  "descriptives": [
+    {
+      "group": "WT",
+      "n": 4,
+      "missing_n": 0,
+      "mean": 4.972485033569277,
+      "median": 5.129048843059595,
+      "sd": 1.0699662699776669,
+      "sem": 0.5349831349888334,
+      "q1": 4.438481577000068,
+      "q3": 5.663052299628804,
+      "iqr": 1.2245707226287363,
+      "min": 3.590420977160073,
+      "max": 6.0414214709978475,
+      "ci_lower": 3.2699299322349686,
+      "ci_upper": 6.675040134903585,
+      "ci_level": 0.95,
+      "ci_method": "t_interval",
+      "proportion": null,
+      "events": null,
+      "total": null
+    },
+    {
+      "group": "RAD51C-KO",
+      "n": 4,
+      "missing_n": 0,
+      "mean": 15.278097595314332,
+      "median": 15.209856483523483,
+      "sd": 1.538244983092978,
+      "sem": 0.769122491546489,
+      "q1": 14.344938740331328,
+      "q3": 16.143015338506487,
+      "iqr": 1.7980765981751592,
+      "min": 13.564726247543557,
+      "max": 17.1279511666668,
+      "ci_lower": 12.830406563781608,
+      "ci_upper": 17.725788626847056,
+      "ci_level": 0.95,
+      "ci_method": "t_interval",
+      "proportion": null,
+      "events": null,
+      "total": null
+    },
+    {
+      "group": "BRCA2-KO",
+      "n": 4,
+      "missing_n": 0,
+      "mean": 22.941585986100556,
+      "median": 23.168784994740104,
+      "sd": 1.6528864386826216,
+      "sem": 0.8264432193413108,
+      "q1": 21.838228361543102,
+      "q3": 24.27214261929756,
+      "iqr": 2.4339142577544592,
+      "min": 21.018177596653437,
+      "max": 24.410596358268577,
+      "ci_lower": 20.31147481618103,
+      "ci_upper": 25.571697156020083,
+      "ci_level": 0.95,
+      "ci_method": "t_interval",
+      "proportion": null,
+      "events": null,
+      "total": null
+    }
+  ],
+  "omnibus": null,
+  "comparisons": [
+    {
+      "group1": "RAD51C-KO",
+      "group2": "WT",
+      "method": "dunnett",
+      "statistic": 10.103008441097547,
+      "p_raw": 3.2854507009629782e-06,
+      "p_adjusted": 8.85608893652634e-06,
+      "adjustment_method": "dunnett",
+      "significant": true,
+      "alpha": 0.05,
+      "effect_size": 10.305612561745054,
+      "effect_size_name": "mean_difference",
+      "ci_lower": 7.640875029928875,
+      "ci_upper": 12.970350093561233,
+      "ci_level": 0.95,
+      "alternative": "two-sided",
+      "n1": 4,
+      "n2": 4
+    },
+    {
+      "group1": "BRCA2-KO",
+      "group2": "WT",
+      "method": "dunnett",
+      "statistic": 17.615835789931623,
+      "p_raw": 2.7729166039444144e-08,
+      "p_adjusted": 3.5502711881463256e-12,
+      "adjustment_method": "dunnett",
+      "significant": true,
+      "alpha": 0.05,
+      "effect_size": 17.969100952531278,
+      "effect_size_name": "mean_difference",
+      "ci_lower": 15.304363420715099,
+      "ci_upper": 20.633838484347457,
+      "ci_level": 0.95,
+      "alternative": "two-sided",
+      "n1": 4,
+      "n2": 4
+    }
+  ],
+  "model": null,
+  "survival": null,
+  "agreement": null,
+  "provenance": {
+    "generated_by": "scifig.stats.compare.compare_posthoc",
+    "timestamp_utc": "2026-12-03T22:48:37+00:00"
+  },
+  "warnings": []
+}

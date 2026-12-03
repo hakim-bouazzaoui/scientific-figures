@@ -71,6 +71,9 @@ def derive_journal_set(manifest, journal, out_dir, *, root=".", profile_path=Non
         folder = target / fid
         spec["inputs"]["figure"] = str(original)
         options = spec.setdefault("options", {})
+        contract_domain = (contract.get("style") or {}).get("domain_profile")
+        if contract_domain and "domain_profile" not in options:
+            options["domain_profile"] = str(contract_domain)
         options["journal"] = name
         if profile_path:
             options["journal_profile"] = str(profile_path)

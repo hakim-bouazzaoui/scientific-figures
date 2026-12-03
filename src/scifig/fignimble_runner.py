@@ -13,6 +13,86 @@ import sys
 import tempfile
 from importlib import metadata
 from pathlib import Path
+from typing import Any
+
+TYPOGRAPHY_RC_KEYS: frozenset[str] = frozenset(
+    {
+        "font.family",
+        "font.sans-serif",
+        "font.serif",
+        "font.monospace",
+        "font.size",
+        "font.weight",
+        "axes.titlesize",
+        "axes.labelsize",
+        "xtick.labelsize",
+        "ytick.labelsize",
+        "legend.fontsize",
+        "legend.title_fontsize",
+        "figure.titlesize",
+        "figure.labelsize",
+        "text.usetex",
+        "pdf.fonttype",
+        "ps.fonttype",
+        "svg.fonttype",
+        "axes.linewidth",
+        "lines.linewidth",
+        "patch.linewidth",
+        "xtick.major.width",
+        "ytick.major.width",
+    }
+)
+
+DOMAIN_FORBIDDEN_RC_KEYS: frozenset[str] = frozenset(
+    {
+        # Canvas geometry & DPI
+        "figure.figsize",
+        "figure.dpi",
+        "savefig.dpi",
+        "savefig.bbox",
+        # Palette / color cycle / colormap
+        "axes.prop_cycle",
+        "image.cmap",
+        # Background / transparency / dark mode
+        "figure.facecolor",
+        "axes.facecolor",
+        "savefig.facecolor",
+        "savefig.edgecolor",
+        "savefig.transparent",
+        *TYPOGRAPHY_RC_KEYS,
+    }
+)
+
+
+def _merge_style_rc(
+    base_rc: dict[str, Any],
+    *,
+    domain_rc: dict[str, Any] | None = None,
+    strip_typography: bool = False,
+    transparent: bool = False,
+    explicit_rc: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Merge rcParams honoring domain < base < typography-strip < transparent < explicit."""
+
+    merged: dict[str, Any] = {}
+    if domain_rc:
+        merged.update(
+            {
+                key: value
+                for key, value in domain_rc.items()
+                if key not in DOMAIN_FORBIDDEN_RC_KEYS
+            }
+        )
+    merged.update(base_rc)
+    if strip_typography:
+        merged = {k: v for k, v in merged.items() if k not in TYPOGRAPHY_RC_KEYS}
+    if transparent:
+        merged["savefig.transparent"] = True
+        merged["figure.facecolor"] = "none"
+        merged["axes.facecolor"] = "none"
+    if explicit_rc:
+        merged.update(explicit_rc)
+    return merged
 
 
 def geometry_from_info(info, panel_ids=None, alignment_groups=None):
@@ -47,13 +127,18 @@ def _write(path, value):
 
 
 def run(config):
-    from fignimble import Style, Labels
+    from fignimble import Labels, Style
     from fignimble.render import Renderer
+
     from .fignimble_journals import register_extensions
+    from .style import resolve_domain_rc
+
     register_extensions()
     source, output = Path(config["source"]), Path(config["output"])
     project_dir = Path(config.get("project_dir") or source.parent).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
+    domain_profile = config.get("domain_profile")
+    domain_rc = resolve_domain_rc(domain_profile) if domain_profile is not None else {}
     journal = config.get("journal")
     profile = config.get("journal_profile") or {}
     palette_cfg = config.get("palette") or None
@@ -86,18 +171,25 @@ def run(config):
     class AdaptedRenderer(Renderer):
         def run_figure(self, file):
             fig = super().run_figure(file)
-            if journal or overrides or profile.get("status") == "verified" or transparent or palette_cfg:
+            if (
+                journal
+                or overrides
+                or profile.get("status") == "verified"
+                or transparent
+                or palette_cfg
+                or domain_rc
+            ):
                 old = fig.style
                 props = dict(old.props)
-                props["rc"] = dict(old.rc)
                 # A journal derivative must not silently keep conflicting rc font/line defaults.
                 # Panel-specific explicit artist settings remain untouched and require final audit.
-                if journal or profile.get("status") == "verified":
-                    typography_keys = {"font.family", "font.sans-serif", "font.size", "axes.titlesize",
-                                       "axes.labelsize", "xtick.labelsize", "ytick.labelsize",
-                                       "legend.fontsize", "figure.titlesize", "axes.linewidth",
-                                       "lines.linewidth", "patch.linewidth", "xtick.major.width", "ytick.major.width"}
-                    props["rc"] = {k: v for k, v in props["rc"].items() if k not in typography_keys}
+                props["rc"] = _merge_style_rc(
+                    dict(old.rc),
+                    domain_rc=domain_rc,
+                    strip_typography=bool(journal or profile.get("status") == "verified"),
+                    transparent=transparent,
+                    explicit_rc=explicit_rc,
+                )
                 lab = dict(fig.labels.props)
                 if journal:
                     j = journal["preset"]
@@ -111,12 +203,7 @@ def run(config):
                     props["palette"] = dict(palette_cfg["semantic"])
                 if transparent:
                     fig.props["background"] = None
-                    props["rc"]["savefig.transparent"] = True
-                    props["rc"]["figure.facecolor"] = "none"
-                    props["rc"]["axes.facecolor"] = "none"
                 lab.update(overrides.get("labels", {}))
-                if explicit_rc:
-                    props["rc"].update(explicit_rc)
                 props.update({k: v for k, v in overrides.items() if k not in {"labels", "rc"}})
                 props["labels"] = Labels(**lab)
                 fig.style = Style(**props)
@@ -130,7 +217,19 @@ def run(config):
     cache_candidates = list(dict.fromkeys([project_dir / ".fignimble", source.parent.resolve() / ".fignimble"]))
     existed_before = {path: path.exists() for path in cache_candidates}
     try:
-        return _render(config, source, output, journal, profile, overrides, AdaptedRenderer, project_dir, palette_cfg, transparent)
+        return _render(
+            config,
+            source,
+            output,
+            journal,
+            profile,
+            overrides,
+            AdaptedRenderer,
+            project_dir,
+            palette_cfg,
+            transparent,
+            domain_profile,
+        )
     finally:
         os.chdir(original_cwd)
         for cache_dir, existed in existed_before.items():
@@ -138,13 +237,26 @@ def run(config):
                 shutil.rmtree(cache_dir, ignore_errors=True)
 
 
-def _render(config, source, output, journal, profile, overrides, renderer_class, project_dir, palette_cfg, transparent):
+def _render(
+    config,
+    source,
+    output,
+    journal,
+    profile,
+    overrides,
+    renderer_class,
+    project_dir,
+    palette_cfg,
+    transparent,
+    domain_profile=None,
+):
     with tempfile.TemporaryDirectory(prefix="scifig-fignimble-") as cache:
         renderer = renderer_class(str(project_dir), cache=cache)
         info = renderer.render(str(source), sprites=False, dark=config["dark"])
         scifig_meta = {
             "fignimble_version": metadata.version("fignimble"),
             "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "domain_profile": domain_profile,
             "journal": journal,
             "journal_profile": profile,
             "style_overrides": overrides,

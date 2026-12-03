@@ -1,0 +1,82 @@
+schema_version: 1
+profile_id: domain-biomedical-v1
+domain: biomedical
+status: active_optional
+provenance:
+  design_basis: Clean-room biomedical and biostatistical publication conventions aligned with Nature and NEJM reporting guidance
+  upstream_code_vendored: false
+  non_locking_scope:
+    - palette
+    - canvas_dimensions
+    - journal_typography
+    - background_transparency
+axes:
+  top_spine: false
+  right_spine: false
+  tick_direction: out
+  top_ticks: false
+  right_ticks: false
+  tick_major_size_pt: 4.5
+  tick_major_pad_pt: 4.0
+  minor_ticks: false
+  grid: false
+  legend_frame: false
+errorbar:
+  capsize_pt: 3.0
+  linewidth_pt: 1.25
+  capthick_pt: 1.25
+  require_explicit_metric_label: true
+points:
+  alpha: 0.78
+  edge_color: '#FFFFFF'
+  edge_linewidth_pt: 0.6
+  size_pt2: 28.0
+  jitter_width: 0.18
+brackets:
+  linewidth_pt: 1.1
+  color: '#222222'
+  tip_height_fraction: 0.025
+  tier_step_fraction: 0.08
+  text_pad_fraction: 0.015
+statistics_annotations:
+  guidance_basis: Nature and NEJM biomedical reporting recommendations
+  default_style: explicit_p
+  mandatory_explicit_p_contexts:
+    - survival
+    - oncology
+  stars_allowed_contexts:
+    - experimental
+  p_format:
+    exact_below_threshold: 0.001
+    exact_below_label: 'p < 0.001'
+    decimals_small: 3
+    decimals_large: 2
+    large_threshold: 0.01
+    ns_label: ns
+  star_thresholds:
+    '****': 0.0001
+    '***': 0.001
+    '**': 0.01
+    '*': 0.05
+rc_defaults:
+  axes.spines.top: false
+  axes.spines.right: false
+  axes.grid: false
+  xtick.direction: out
+  ytick.direction: out
+  xtick.top: false
+  ytick.right: false
+  xtick.major.size: 4.5
+  ytick.major.size: 4.5
+  xtick.major.pad: 4.0
+  ytick.major.pad: 4.0
+  xtick.minor.visible: false
+  ytick.minor.visible: false
+  legend.frameon: false
+  errorbar.capsize: 3.0
+rules:
+  - Keep top and right spines open and ticks directed outward on standard Cartesian quantitative biomedical panels.
+  - Display individual observations alongside summary statistics when sample size permits without obscuring structure.
+  - Explicitly label every uncertainty interval or error bar with its metric (SD, SEM, IQR, or CI95).
+  - Never lock color palette, physical canvas width/height, or target-journal font family/size/min-font in a domain profile.
+  - Report explicit p-values by default; explicit p-values are mandatory in survival and oncology contexts, while significance stars are opt-in for experimental biology.
