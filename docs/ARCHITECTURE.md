@@ -10,27 +10,29 @@ The architecture is intentionally independent of ChatGPT, Codex, Claude, or anot
 
 ```mermaid
 flowchart TD
-    Data["Data + experimental design"]
+    Data["Data and study design"]
     Stats["scifig stats or external R (SciPy, statsmodels, lifelines)"]
     StatsJSON["Validated stats.json"]
     Contract["Figure Contract"]
-    Select["Renderer selection + style layers (house, medium, domain)"]
+    Select["Renderer selection and style layers (house, medium, domain)"]
 
     subgraph Backends["Execution backends"]
-        Py["Python core (scifig.plots.*)"]
-        RTools["R / Bioconductor"]
+        direction LR
+        Py["Python core (scifig.plots)"]
+        RTools["R and Bioconductor"]
         GenTools["Genome tools"]
-        Vec3D["Vector / 3D"]
+        Vec3D["Vector and 3D"]
     end
 
     Comp["Multi-panel composition (Fignimble)"]
-    Audit["Rendered + statistical QC (scifig audit)"]
-    Manifest["Per-figure manifest & package"]
-    FigSet["Figure Set + cross-figure consistency"]
+    Audit["Rendered and statistical QC (scifig audit)"]
+    Manifest["Per-figure manifest and package"]
+    FigSet["Figure Set and cross-figure checks"]
 
     subgraph Media["Target media derivatives"]
-        Paper["Manuscript PDF / SVG"]
-        Slides["Slides SVG / PNG -> optional PPTX"]
+        direction LR
+        Paper["Manuscript PDF and SVG"]
+        Slides["Slides (SVG, PNG, optional PPTX)"]
         Poster["Poster"]
         Web["Web"]
     end
@@ -56,33 +58,38 @@ flowchart TD
     FigSet --> Slides
     FigSet --> Poster
     FigSet --> Web
+
+    classDef step fill:#FFFFFF,stroke:#334155,stroke-width:1.2px,color:#0F172A
+    classDef check fill:#EFF6FF,stroke:#1D4ED8,stroke-width:1.5px,color:#0F172A
+    class Data,Stats,Contract,Select,Py,RTools,GenTools,Vec3D,Comp,Manifest,FigSet,Paper,Slides,Poster,Web step
+    class StatsJSON,Audit check
 ```
 
-The Figure Contract, validated `stats.json`, and source data remain the scientific source of truth. Figure sets and medium-specific derivatives coordinate or re-present that information; they must not become hidden scientific transformation layers.
+The Figure Contract, validated `stats.json`, and source data remain the scientific source of truth. Figure sets and medium-specific derivatives coordinate or re-present that information rather than introducing hidden data transformations.
 
 ## Decoupled statistical engine and modular plotting primitives
 
-Statistical inference is intentionally separated from figure rendering:
+Statistical inference stays separate from figure rendering:
 
-- **`src/scifig/stats/` & `src/scifig/stats_cli.py`**: wraps `scipy`, `statsmodels`, and `lifelines` via lazy imports (optional `[stats]` and `[survival]` extras) and emits schema-validated `stats.json` (`schemas/stats-result.schema.json`, mirrored in `src/scifig/resources/`). Mixed models (`lme4`/`glmmTMB`) and specialized omics analyses (`DESeq2`/`edgeR`/`limma`) import externally computed results into the same schema via `scifig stats validate --import-external`.
-- **`src/scifig/plots/`**: modular, strictly zero-`pyplot` package (`core.py`, `annotations.py`, `experimental.py`, `clinical.py`, `genomics.py`) where every primitive renders onto an explicit Matplotlib `Axes` or `FigureBase` (using `subdivide_axes()` for multi-part layouts like Kaplan–Meier risk tables and estimation plots) so panels compose cleanly inside Fignimble `def draw(fig):` functions.
-- **Statistical integrity QC (`audit_statistics_contract`)**: `scifig audit --contract ...` checks statistical provenance (`stats_sha256` drift), explicit error-bar labeling, mandatory explicit p-values in `survival`/`oncology`, multiple-testing corrections, pseudoreplication guards, and missing-data denominators under the `contract_statistics` report key.
+- **`src/scifig/stats/` and `src/scifig/stats_cli.py`**: wraps `scipy`, `statsmodels`, and `lifelines` via lazy imports (optional `[stats]` and `[survival]` extras) and writes schema-validated `stats.json` (`schemas/stats-result.schema.json`, mirrored in `src/scifig/resources/`). Mixed models (`lme4`/`glmmTMB`) and differential omics (`DESeq2`/`edgeR`/`limma`) import externally computed results into the same schema via `scifig stats validate --import-external`.
+- **`src/scifig/plots/`**: modular package (`core.py`, `annotations.py`, `experimental.py`, `clinical.py`, `genomics.py`) without `matplotlib.pyplot` imports, where each function draws onto a caller-supplied Matplotlib `Axes` or `FigureBase` (using `subdivide_axes()` for Kaplan-Meier risk tables and estimation plots) so panels compose directly inside Fignimble `def draw(fig):` functions.
+- **Statistical integrity checks (`audit_statistics_contract`)**: `scifig audit --contract ...` verifies statistical provenance (`stats_sha256` drift), explicit error-bar labeling, mandatory explicit p-values in `survival` and `oncology`, multiple-testing corrections, pseudoreplication guards, and missing-data denominators under the `contract_statistics` report key.
 
 ## Style layers
 
-Style is not a single global dictionary. Values resolve from several layers:
+Style values resolve across seven ordered layers:
 
-1. **scientific constraints** — e.g. diverging colormap centered on zero;
-2. **paper palette** — stable identity of recurring methods/cohorts/states across figures;
-3. **journal profile** — only when known/verified, otherwise explicitly estimated;
-4. **medium profile** — manuscript, slides, poster, web;
-5. **domain profile** — optional domain overlay such as `biomedical` (`styles/domain/biomedical.yaml`, mirrored in `src/scifig/resources/domain/biomedical.yaml`), plus clinical, genomics, imaging, ML, or schematic overrides;
-6. **house profile** — default quantitative visual language;
-7. **figure exceptions** — documented local changes.
+1. **scientific constraints**: e.g. a diverging colormap centered on zero;
+2. **paper palette**: stable colors for recurring methods, cohorts, and states across figures;
+3. **journal profile**: used when verified against an official guide, otherwise marked estimated;
+4. **medium profile**: manuscript, slides, poster, web;
+5. **domain profile**: optional overlays such as `biomedical` (`styles/domain/biomedical.yaml`, mirrored in `src/scifig/resources/domain/biomedical.yaml`), clinical, genomics, imaging, ML, or schematic;
+6. **house profile**: default quantitative visual conventions;
+7. **figure exceptions**: documented local overrides.
 
-The house profile preserves the visual language requested from `figures4papers`: Arial/Helvetica-like sans typography, strong axes, top/right spines removed for standard Cartesian quantitative panels, frameless legends, semantic blue/green/red/neutral palette, direct value annotation where useful, hatches/edges for redundant encoding, editable vector text, and high-resolution raster review output.
+The house profile preserves consistent sans-serif typography, crisp axis weights, removed top and right spines for standard Cartesian plots, frameless legends, semantic colors, direct value labels where useful, redundant edges or hatching, editable vector text, and high-resolution raster review exports.
 
-The profile is reimplemented here rather than importing upstream source because the upstream repository uses CC BY-NC 4.0. Similarly, the optional `biomedical` domain profile is clean-room authored without copying code or themes from `ggprism` (GPL-3.0), `ggpubr` (GPL-2.0), `prism-plot`, `tidyplots`, or `statannotations`.
+See `docs/REFERENCE_SOURCES.md` and `docs/LICENSES_AND_ASSETS.md` for upstream references and software licenses.
 
 ## Renderer registry
 

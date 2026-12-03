@@ -1,10 +1,10 @@
 # Reusable scientific figure templates
 
-The template catalog is deliberately split into three states:
+The template catalog splits templates into three states:
 
-- `ready` — executable with the core Matplotlib layer;
-- `adapter-ready` — executable through a generated specialized-backend plan when the external dependency is available;
-- `scaffold-only` — creates a Figure Contract/render scaffold but still requires a domain-specific implementation.
+- `ready`: executable with the core Matplotlib layer;
+- `adapter-ready`: executable through a generated specialized-backend plan when the external dependency is available;
+- `scaffold-only`: creates a Figure Contract/render scaffold that still requires a domain-specific implementation.
 
 This status is part of the template metadata and should not be hidden by an agent.
 
@@ -30,19 +30,19 @@ Initialization writes a `contract.yaml`, `render.yaml`, `template.json`, and a s
 
 `roc` expects `y_true`, `score`. `pr` expects the same columns. `calibration` expects `y_true`, `probability`. `confusion-matrix` expects `y_true`, `y_pred`.
 
-The core computes only the quantities required to draw these descriptive figures. It does not add statistical comparisons between models unless such an analysis is explicitly supplied/implemented. PR area is labeled as trapezoidal rather than implying a different average-precision convention.
+The core computes only the quantities required to draw these descriptive figures. It does not add statistical comparisons between models unless such an analysis is explicitly supplied or implemented. PR area is labeled as trapezoidal rather than implying a different average-precision convention.
 
 ### General distributions & experimental biology
 
 `distribution-box` and `distribution-violin` expect `group`, `value` and delegate to `scifig.plots.make_box_plot` / `make_violin_plot` with deterministic raw-point overlays (and optional `stats` brackets). `distribution-violin` requires at least two observations per group because a density shape cannot be estimated from a singleton. `distribution-histogram` expects `value` with optional `group`; `options.bins` controls the number of bins.
 
-Additional experimental biology templates (`status: ready`, all `Axes`/Fignimble-safe via `scifig.plots`):
+Additional experimental biology templates (`status: ready`, compatible with `Axes` and Fignimble via `scifig.plots`):
 - `column-scatter`: deterministic beeswarm/strip/jitter column scatter with explicit labeled summary (`mean_sd`, `mean_sem`, `mean_ci95`, `median_iqr`).
 - `summary-errorbar`: group center with mandatory explicit uncertainty label (`sd`, `sem`, `iqr`, `ci95`).
 - `bar-points`: zero-baseline bar plot with explicit error bar and deterministic individual observations.
 - `grouped-scatter`: multi-factor (`group`, `subgroup`, `value`) dodged scatter with explicit summary.
 - `superplot`: nested biological and technical replicates (`group`, `value`, `replicate`); grand summary and stats strictly at the biological-replicate level.
-- `estimation-plot`: Fignimble-safe Gardner–Altman / Cumming estimation plot pairing raw data with deterministic bootstrap effect-size 95% CI.
+- `estimation-plot`: Fignimble-safe Gardner-Altman / Cumming estimation plot pairing raw data with deterministic bootstrap effect-size 95% CI.
 - `xy-kinetics`: XY time-course/kinetic curves (`x`/`time`, `y`/`value`, optional `group`) with explicit error bars or bands.
 - `dose-response`: pharmacological dose-response curve (`dose`, `response`, optional `group`) with explicit `dose == 0` vehicle break, fitted 4PL/3PL curve, and IC50/EC50 drop-line.
 
@@ -50,14 +50,14 @@ These templates visualize the supplied observations and optional verified `stats
 
 ### Clinical / longitudinal & oncology
 
-`paired-change` expects `subject`, `state`, `value` (optional `group`) and tracks incomplete subjects honestly without fabricating missing pairs. `patient-timeline` expects `row`, `start`, `end`, `label`. `kaplan-meier` expects `duration`, `event` (optional `group`) and now supports censoring ticks, 95% CI bands, Fignimble-safe aligned risk tables, and mandatory explicit log-rank p-values when supplied via `stats` (remaining backward-compatible without `lifelines` or p-values). `forest-simple` expects `label`, `estimate`, `lower`, `upper` and supports log/linear scales (`OR`/`RR`/`HR`/`MD`), aligned numeric columns, subgroups, and summary diamonds.
+`paired-change` expects `subject`, `state`, `value` (optional `group`) and tracks incomplete subjects honestly without fabricating missing pairs. `patient-timeline` expects `row`, `start`, `end`, `label`. `kaplan-meier` expects `duration`, `event` (optional `group`) and supports censoring ticks, 95% CI bands, Fignimble-safe aligned risk tables, and mandatory explicit log-rank p-values when supplied via `stats` (remaining backward-compatible without `lifelines` or p-values). `forest-simple` expects `label`, `estimate`, `lower`, `upper` and supports log/linear scales (`OR`/`RR`/`HR`/`MD`), aligned numeric columns, subgroups, and summary diamonds.
 
 Additional clinical/oncology templates (`status: ready`):
 - `bland-altman`: agreement plot (`m1`, `m2`) with bias, ±1.96 SD limits of agreement, optional 95% CI bands, and direct labels.
 - `waterfall`: sorted RECIST best percentage change (`patient`, `change`, optional `group`/`response`) with +20% / -30% reference lines.
 - `swimmer`: oncology swimmer extension of patient timelines (`patient`, `duration`, optional `group`, `ongoing`, `event_time`, `event_label`) with sorted bars, ongoing arrows, and milestone markers.
 - `spider-trajectory`: per-patient longitudinal trajectories (`patient`, `time`, `change`, optional `group`) with RECIST lines and preserved missing-visit gaps.
-- `proportions-ci`: group proportions (`group`, `events`, `total` or binary `event`) with Wilson/Clopper–Pearson 95% CI, explicit `k/n` labels, and optional explicit-p brackets.
+- `proportions-ci`: group proportions (`group`, `events`, `total` or binary `event`) with Wilson/Clopper-Pearson 95% CI, explicit `k/n` labels, and optional explicit-p brackets.
 
 ### Oncology / genetics & genomics
 

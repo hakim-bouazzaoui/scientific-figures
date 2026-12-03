@@ -9,8 +9,8 @@ Role: primary visual reference for the default quantitative house style.
 Observed conventions retained by clean reimplementation:
 
 - Helvetica/Arial-like sans typography;
-- compact panels commonly around 15–16 pt base type and large comparison plots around 24 pt;
-- strong axes, commonly about 2–3 pt, with standard top/right spines removed;
+- compact panels commonly around 15-16 pt base type and large comparison plots around 24 pt;
+- strong axes, commonly about 2-3 pt, with standard top/right spines removed;
 - frameless legends;
 - recurring blue/green/red/neutral visual semantics;
 - exact base palette documented in `styles/house-figures4papers.yaml`;
@@ -50,7 +50,7 @@ Not adopted wholesale:
 
 Upstream license: MIT.
 
-## Yuan1z0825/nature-skills — nature-figure
+## Yuan1z0825/nature-skills (nature-figure)
 
 Role: multi-panel scientific reasoning and rendered QA.
 
@@ -185,14 +185,14 @@ The catalogue and CLI code are BSD-2-Clause; the graphical desktop/web editor is
 - https://github.com/pachterlab/Fignimble (BSD-2-Clause, Lior Pachter, 2026); API target 0.3.2; https://pachterlab.github.io/Fignimble/.
 - No upstream engine is vendored. Local journal extensions reproduce its data schema, not an independent engine. See upstream LICENSE and dependency licenses (including PyMuPDF) before redistribution.
 
-## Biomedical statistics and plotting references (clean-room methodological inspirations)
+## Biomedical statistics and plotting references
 
-The biomedical extension independently implements clean-room Matplotlib primitives and statistical wrappers using modular optional Python libraries (`scipy` BSD-3-Clause, `statsmodels` BSD-3-Clause, `lifelines` MIT). No code, palettes, themes, or templates were copied from the following references:
+The biomedical extension implements independent Matplotlib primitives and statistical wrappers using modular optional Python libraries (`scipy` BSD-3-Clause, `statsmodels` BSD-3-Clause, `lifelines` MIT). No code, palettes, themes, or templates were copied from the references below:
 
-- **Achuan-2/prism-plot** (https://github.com/Achuan-2/prism-plot, MIT): Methodological reference for semantic column/XY experimental layouts, strict non-fabrication of p-values, results-linked significance brackets, and SHA-256 statistical provenance. GraphPad Prism is proprietary and Windows-bound; `scifig` provides an independent open-source macOS/Linux workflow.
-- **csdaw/ggprism** (https://github.com/csdaw/ggprism, **GPL >= 3.0**): Conceptual reference for clean biomedical axis conventions (outward ticks, open top/right spines, uncluttered error bars). Zero code or themes copied due to GPL boundary.
-- **kassambara/ggpubr** (https://github.com/kassambara/ggpubr, **GPL >= 2**): Conceptual reference for publication-oriented experimental comparison plots and p-value annotations. Zero code copied due to GPL boundary.
-- **jbengler/tidyplots** (https://github.com/jbengler/tidyplots, MIT): Conceptual reference for modular composition of tidy scientific plot layers. Zero code copied.
-- **trevismd/statannotations** (https://github.com/trevismd/statannotations, MIT): Conceptual reference for non-overlapping horizontal tiering of pairwise statistical brackets. Clean-room greedy interval scheduler implemented independently in `src/scifig/plots/annotations.py`.
-- **Methodological literature**: Lord et al. (JCB 2020) for SuperPlots separating biological and technical replicates; Ho et al. (Nature Methods 2019) for Gardner–Altman/Cumming estimation plots; Shrout & Fleiss (Psychological Bulletin 1979) Table 2 for explicit ICC(1,1)–ICC(3,k) formulations; Bland & Altman (Lancet 1986) for limits of agreement; COSMIC SBS96 canonical pyrimidine-context mutational spectrum ordering.
+- **Achuan-2/prism-plot** (https://github.com/Achuan-2/prism-plot, MIT): methodological reference for semantic column and XY experimental layouts, explicit link between results and significance brackets, and SHA-256 statistical provenance.
+- **csdaw/ggprism** (https://github.com/csdaw/ggprism, **GPL >= 3.0**): conceptual reference for biomedical axis conventions (outward ticks, open top and right spines, readable error bars). No code or themes copied due to GPL boundary.
+- **kassambara/ggpubr** (https://github.com/kassambara/ggpubr, **GPL >= 2**): conceptual reference for publication experimental comparison plots and p-value annotations. No code copied due to GPL boundary.
+- **jbengler/tidyplots** (https://github.com/jbengler/tidyplots, MIT): conceptual reference for modular composition of tidy scientific plot layers. No code copied.
+- **trevismd/statannotations** (https://github.com/trevismd/statannotations, MIT): conceptual reference for non-overlapping horizontal tiering of pairwise statistical brackets. Greedy interval scheduler implemented independently in `src/scifig/plots/annotations.py`.
+- **Methodological literature**: Lord et al. (JCB 2020) for SuperPlots separating biological and technical replicates; Ho et al. (Nature Methods 2019) for Gardner-Altman and Cumming estimation plots; Shrout and Fleiss (Psychological Bulletin 1979) Table 2 for explicit `ICC(1,1)` to `ICC(3,k)` formulations; Bland and Altman (Lancet 1986) for limits of agreement; COSMIC SBS96 canonical pyrimidine-context mutational spectrum ordering.
 
