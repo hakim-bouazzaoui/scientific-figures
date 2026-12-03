@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 
 from scifig.plots import make_dose_response, make_kaplan_meier, make_superplot
 from scifig.stats import load_stats_result
-from style import BRICK, COHORT_TONES, NAVY, SLATE, TEAL
+from style import BRICK, NAVY, SLATE, TEAL
 
 SHOWCASE_DIR = Path(__file__).resolve().parents[1]
 STATS_DIR = SHOWCASE_DIR / "stats"
+DONOR_TONES = ("#334155", "#64748B", "#94A3B8", "#CBD5E1")
 
 
 def draw_superplot(fig) -> None:
@@ -41,9 +43,9 @@ def draw_superplot(fig) -> None:
         reps,
         group_order=["WT", "RAD51C-KO", "BRCA2-KO"],
         summary="mean_sd",
-        replicate_colors=COHORT_TONES,
+        replicate_colors=DONOR_TONES,
         tech_size=7.0,
-        tech_alpha=0.25,
+        tech_alpha=0.28,
         bio_size=22.0,
         width=0.52,
         stats=sp_stats,
@@ -58,7 +60,7 @@ def draw_superplot(fig) -> None:
 
 
 def draw_dose_response(fig) -> None:
-    """Isogenic synthetic-lethal 4PL dose-response curves + WT selectivity control."""
+    """Isogenic synthetic-lethal 4PL dose-response curves + seeded WT selectivity control."""
     ax = fig.add_subplot()
     rng = np.random.default_rng(108)
     base_doses = np.array([0.1, 1.0, 3.0, 10.0, 30.0, 100.0, 1000.0, 10000.0])
@@ -90,12 +92,20 @@ def draw_dose_response(fig) -> None:
         xlabel="PARP inhibitor (nM)",
         ylabel="Organoid viability (%, mean \u00b1 SD)",
     )
-    wt_y = np.array([99.4, 98.8, 98.1, 97.2, 95.8, 94.1, 90.4, 86.0])
-    wt_sd = np.array([1.9, 2.1, 2.0, 2.1, 2.3, 2.4, 2.7, 2.9])
+    # Distinguish BRCA2-KO ('o') and RAD51C-KO ('^') errorbar markers for CVD safety
+    marker_map = {"BRCA2-KO": "o", "RAD51C-KO": "^"}
+    for cont in ax.containers:
+        lbl = getattr(cont, "get_label", lambda: "")()
+        if lbl in marker_map and hasattr(cont, "lines") and cont.lines and cont.lines[0] is not None:
+            cont.lines[0].set_marker(marker_map[lbl])
+            cont.lines[0].set_markersize(3.2)
+
+    # Seeded Isogenic WT selectivity control generated alongside stats
+    wt_ctrl = json.loads((STATS_DIR / "wt_control_viability.json").read_text(encoding="utf-8"))
     ax.errorbar(
-        base_doses,
-        wt_y,
-        yerr=wt_sd,
+        wt_ctrl["doses"],
+        wt_ctrl["mean"],
+        yerr=wt_ctrl["sd"],
         color=SLATE,
         linestyle="--",
         linewidth=1.15,
@@ -108,7 +118,7 @@ def draw_dose_response(fig) -> None:
     )
     dr_groups = dr_stats["model"]["groups"]
     for gname, col, tx, ty, ha, va in (
-        ("BRCA2-KO", BRICK, 8.0, 44.0, "right", "top"),
+        ("BRCA2-KO", BRICK, 5.2, 42.0, "right", "top"),
         ("RAD51C-KO", TEAL, 195.0, 62.0, "left", "bottom"),
     ):
         gm = dr_groups[gname]
@@ -126,31 +136,34 @@ def draw_dose_response(fig) -> None:
             color=col,
             zorder=6,
         )
-    ax.legend(frameon=False, loc="lower left", fontsize=6.0, handlelength=1.6)
+    ax.legend(frameon=False, loc="lower left", fontsize=5.9, handlelength=1.6)
 
 
 def draw_survival(fig) -> None:
-    """Progression-free survival Kaplan-Meier curves + risk table (mandatory explicit p)."""
+    """Progression-free survival Kaplan-Meier curves (BRICK=HRD-high, NAVY=HRD-low)."""
     fig.set_layout_engine(None)
     km_stats = load_stats_result(STATS_DIR / "survival_stats.json")
-    gs = fig.add_gridspec(1, 1, left=0.22, right=0.97, top=0.96, bottom=0.14)
+    gs = fig.add_gridspec(1, 1, left=0.22, right=0.97, top=0.95, bottom=0.11)
     res = make_kaplan_meier(
         gs[0],
         stats=km_stats,
         group_order=["HRD-high", "HRD-low"],
         show_risk_table=True,
         risk_table_times=[0, 6, 12, 18, 24],
-        colors={"HRD-high": NAVY, "HRD-low": BRICK},
+        colors={"HRD-high": BRICK, "HRD-low": NAVY},
         xlabel="Follow-up (months)",
-        ylabel="PFS probability",
-        height_ratios=(2.9, 1.15),
-        hspace=0.48,
-        linewidth=1.3,
+        ylabel="PFS on PARPi",
+        height_ratios=(3.55, 1.05),
+        hspace=0.33,
+        linewidth=1.35,
         censor_size=4.2,
         ci_alpha=0.14,
     )
     ax_km = res["ax_km"]
     ax_risk = res["ax_risk"]
+    ax_km.set_yticks([0.0, 0.25, 0.50, 0.75, 1.00])
+    ax_km.set_xlim(-0.8, 25.2)
+
     grp_map = {str(g["group"]): g for g in km_stats["survival"]["groups"]}
     m_hi = grp_map["HRD-high"]["median_survival"]
     m_lo = grp_map["HRD-low"]["median_survival"]
@@ -163,12 +176,23 @@ def draw_survival(fig) -> None:
         ax_km.legend(handles, new_labels, frameon=False, loc="upper right", fontsize=5.9)
     else:
         ax_km.legend(frameon=False, loc="upper right", fontsize=6.0)
-    # Harmonize survival p-value and risk-table text sizes cleanly
+
     for txt in ax_km.texts:
         if "Log-rank" in txt.get_text():
             txt.set_fontsize(6.1)
+
     if ax_risk is not None:
-        ax_risk.title.set_fontsize(6.6)
+        ax_risk.set_xlim(-0.8, 25.2)
+        ax_risk.title.set_fontsize(6.4)
         ax_risk.tick_params(axis="y", labelsize=6.0)
+        for ylbl in ax_risk.get_yticklabels():
+            name = ylbl.get_text()
+            if "HRD-high" in name:
+                ylbl.set_color(BRICK)
+                ylbl.set_fontweight("bold")
+            elif "HRD-low" in name:
+                ylbl.set_color(NAVY)
+                ylbl.set_fontweight("bold")
         for txt in ax_risk.texts:
+            txt.set_ha("center")
             txt.set_fontsize(6.0)

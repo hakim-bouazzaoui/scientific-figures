@@ -1,4 +1,4 @@
-"""Fignimble genomics panels: GWAS Manhattan (rasterized cloud), QQ, and COSMIC SBS96 spectrum."""
+"""Fignimble genomics panels: GWAS Manhattan (rasterized cloud), QQ, and COSMIC SBS3 spectrum."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from scifig.plots import (
     make_mutational_spectrum,
     make_qq_plot,
 )
-from scifig.plots.genomics import SBS96_BASES, SBS96_CHANNELS
+from scifig.plots.genomics import SBS96_CHANNELS
 from style import BRICK, INK, NAVY, SLATE, STEEL, TEAL
 
 
@@ -26,25 +26,25 @@ def _simulate_gwas(seed: int = 42):
     snp_list: list[str] = []
 
     peaks = {
-        9: (0.48, 8.4, "CDKN2A"),
-        13: (0.52, 10.6, "BRCA2"),
-        17: (0.64, 9.7, "RAD51C"),
-        15: (0.45, 7.9, "TP53BP1"),
+        9: (0.48, 8.6, "CDKN2A"),
+        13: (0.52, 11.4, "BRCA2"),
+        15: (0.45, 7.8, "TP53BP1"),
+        17: (0.64, 9.8, "RAD51C"),
     }
 
     for chrom in range(1, 23):
         n_c = int(chr_counts[chrom - 1])
         pos = np.sort(rng.uniform(1e6, chr_weights[chrom - 1] * 2.5e7, size=n_c))
-        # Uniform null with subtle realistic LD peak around selected loci
-        pvals = rng.uniform(1e-4, 1.0, size=n_c) ** 1.02
+        # Calibrated uniform null background so QQ hugs the diagonal before true LD loci
+        pvals = rng.uniform(1e-4, 1.0, size=n_c)
         if chrom in peaks:
             frac, peak_logp, gene_lbl = peaks[chrom]
             center = pos[int(frac * n_c)]
-            bw = 1.6e6
+            bw = 0.52e6
             dist = np.abs(pos - center) / bw
-            in_peak = dist < 3.0
+            in_peak = dist < 2.2
             for idx in np.flatnonzero(in_peak):
-                boost = peak_logp * np.exp(-0.55 * (dist[idx] ** 2)) + rng.uniform(0.0, 1.1)
+                boost = peak_logp * np.exp(-1.15 * (dist[idx] ** 2)) + rng.uniform(0.0, 0.7)
                 pvals[idx] = min(pvals[idx], 10.0 ** (-max(boost, 1.0)))
             lead_idx = int(np.argmin(pvals))
             names = [""] * n_c
@@ -61,7 +61,7 @@ def _simulate_gwas(seed: int = 42):
 
 
 def draw_manhattan(fig) -> None:
-    """GWAS Manhattan plot across 8,500 SNPs (>5,000 threshold rasterized cleanly)."""
+    """GWAS Manhattan plot across 8,500 variants (>5,000 threshold rasterized cleanly)."""
     ax = fig.add_subplot()
     gwas = _simulate_gwas(42)
     make_manhattan_plot(
@@ -77,25 +77,21 @@ def draw_manhattan(fig) -> None:
         ylabel="-log10(p)",
     )
     ticks = ax.get_xticks()
-    keep = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 21}
+    orig_labels = [t.get_text() for t in ax.get_xticklabels()]
+    keep_labels = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "11", "13", "15", "17", "20", "22"}
     ax.set_xticks(ticks)
-    ax.set_xticklabels([str(i + 1) if i in keep else "" for i in range(len(ticks))], fontsize=5.8)
+    ax.set_xticklabels([lbl if lbl in keep_labels else "" for lbl in orig_labels], fontsize=5.8)
 
-    # Annotate exact peak coordinates via data lookups
     pvals = np.asarray(gwas["pvalue"])
     snps = gwas["snp"]
-    # Reconstruct plotted genome-wide significant points from the highlighted collection (zorder 4)
     offsets = {
         "CDKN2A": (-14.0, 6.0, "right"),
-        "BRCA2": (-10.0, 4.0, "right"),
-        "TP53BP1": (0.0, 11.0, "center"),
-        "RAD51C": (12.0, 4.0, "left"),
+        "BRCA2": (-10.0, 3.0, "right"),
+        "TP53BP1": (0.0, 14.0, "center"),
+        "RAD51C": (11.0, 4.0, "left"),
     }
     sig_pts = ax.collections[1].get_offsets() if len(ax.collections) > 1 else np.empty((0, 2))
-    labeled = []
-    for i, s in enumerate(snps):
-        if s:
-            labeled.append((s, -np.log10(pvals[i])))
+    labeled = [(s, -np.log10(pvals[i])) for i, s in enumerate(snps) if s]
     for name, target_y in labeled:
         if len(sig_pts) == 0:
             continue
@@ -115,15 +111,15 @@ def draw_manhattan(fig) -> None:
             arrowprops={"arrowstyle": "-", "lw": 0.5, "color": SLATE, "shrinkA": 0, "shrinkB": 2.0},
             zorder=6,
         )
-    ax.set_ylim(0.0, 13.8)
+    ax.set_ylim(0.0, 14.0)
     ax.text(
         0.985,
         0.95,
-        "8,500 SNPs",
+        "8,500 variants",
         transform=ax.transAxes,
         ha="right",
         va="top",
-        fontsize=6.2,
+        fontsize=6.1,
         color=SLATE,
     )
 
@@ -156,31 +152,44 @@ def draw_qq(fig) -> None:
         fontweight="bold",
         color=INK,
     )
-    ax.set_ylim(0.0, 13.8)
+    ax.set_ylim(0.0, 14.0)
 
 
 def draw_sbs96(fig) -> None:
-    """96-channel COSMIC SBS3/HRD somatic trinucleotide mutational spectrum."""
+    """96-channel COSMIC SBS3/HRD somatic trinucleotide mutational spectrum (broad pedestal)."""
     fig.set_layout_engine(None)
-    ax = fig.add_axes([0.24, 0.21, 0.74, 0.63])
+    ax = fig.add_axes([0.22, 0.16, 0.76, 0.68])
     rng = np.random.default_rng(7)
+
+    # Authentic broad SBS3 (HRD) pedestal across all 6 classes (no SBS1 CpG spikes)
+    class_means = {
+        "C>A": 28.0,
+        "C>G": 27.0,
+        "C>T": 31.0,
+        "T>A": 21.0,
+        "T>C": 25.0,
+        "T>G": 18.0,
+    }
+    expected: dict[str, float] = {}
     counts: dict[str, float] = {}
     for ch in SBS96_CHANNELS:
         sub = ch[2:5]
-        ctx_cpg = ch.endswith("]G") and sub == "C>T"
-        if sub == "C>A":
-            base = 42.0 + 18.0 * (ch[0] in ("T", "C"))
-        elif sub == "C>G":
-            base = 34.0 + 26.0 * (ch[0] == "T" and ch[-1] in ("A", "T"))
-        elif sub == "C>T":
-            base = 48.0 + (72.0 if ctx_cpg else 12.0)
-        elif sub == "T>A":
-            base = 24.0 + 10.0 * (ch[-1] == "A")
-        elif sub == "T>C":
-            base = 36.0 + 18.0 * (ch[0] == "A")
-        else:
-            base = 20.0
-        counts[ch] = max(4.0, float(base + rng.normal(0.0, 4.5)))
+        ctx_bias = 1.0
+        if sub == "C>A" and ch[-1] in ("A", "C"):
+            ctx_bias = 1.18
+        elif sub == "C>G" and ch[0] == "T":
+            ctx_bias = 1.15
+        elif sub == "C>T" and ch[0] in ("C", "T") and ch[-1] in ("A", "T"):
+            ctx_bias = 1.16
+        elif sub == "T>C" and ch[0] == "A":
+            ctx_bias = 1.14
+        base = class_means[sub] * ctx_bias
+        expected[ch] = base
+        counts[ch] = max(4.0, float(base + rng.normal(0.0, 3.2)))
+
+    obs_vec = np.array([counts[ch] for ch in SBS96_CHANNELS], dtype=float)
+    ref_vec = np.array([expected[ch] for ch in SBS96_CHANNELS], dtype=float)
+    cos_sim = float(np.dot(obs_vec, ref_vec) / (np.linalg.norm(obs_vec) * np.linalg.norm(ref_vec)))
 
     sbs_palette = {
         "C>A": "#2E6F95",
@@ -195,21 +204,22 @@ def draw_sbs96(fig) -> None:
         counts,
         mode="frequency",
         class_colors=sbs_palette,
-        xlabel="SBS96 trinucleotide context",
+        xlabel="96 trinucleotide channels",
         ylabel="Rel. frequency",
     )
-    # Harmonize header text size to fit cleanly in compact 59 mm panel
+    # Top colored headers already label C>A .. T>G cleanly; avoid bottom duplication
+    ax.set_xticklabels([])
+    max_val = max(float(obs_vec.max() / obs_vec.sum()), 0.020)
+    ax.set_ylim(0.0, max_val * 1.32)
     for txt in ax.texts:
         txt.set_fontsize(6.0)
-    ax.tick_params(axis="x", labelsize=6.0)
     ax.text(
         0.98,
-        0.92,
-        "HRD signature (SBS3)\nCosine sim. = 0.96",
+        0.94,
+        f"HRD signature (SBS3)\nCosine sim. = {cos_sim:.2f}",
         transform=ax.transAxes,
         ha="right",
         va="top",
-        fontsize=6.1,
+        fontsize=6.0,
         color=INK,
     )
-    _ = SBS96_BASES

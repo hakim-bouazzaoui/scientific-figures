@@ -5,7 +5,10 @@ from __future__ import annotations
 from matplotlib.patches import FancyBboxPatch, PathPatch
 from matplotlib.path import Path
 
-from style import BRICK, INK, NAVY, SLATE, STEEL, TEAL
+from style import BRICK, INK, SLATE, TEAL
+
+CHARCOAL_DARK = "#334155"
+CHARCOAL_MID = "#64748B"
 
 
 def draw_sankey(fig) -> None:
@@ -14,14 +17,19 @@ def draw_sankey(fig) -> None:
     ax = fig.add_axes([0.02, 0.04, 0.96, 0.87])
     ax.set_axis_off()
 
-    # Exact flow conservation across 4 stages (total N = 240 at every stage)
+    # Exact flow conservation across 4 stages (total N = 240 at every stage).
+    # Chromatic hues encode the 3 biological lineages strictly:
+    #   HRD / SBS3 -> DDR-deficient = BRICK (#B54434)
+    #   MAPK-act. -> Proliferative  = TEAL  (#1F7A8C)
+    #   Euploid WT -> Quiescent     = SLATE (#64748B)
+    # Entry (Cohort) and exit (Assay stratum) structural bars stay neutral charcoal.
     stages = [
         (
             "Cohort",
             0.03,
             [
-                ("Discovery", 152, NAVY),
-                ("Replication", 88, STEEL),
+                ("Discovery", 152, CHARCOAL_DARK),
+                ("Replication", 88, CHARCOAL_MID),
             ],
         ),
         (
@@ -38,7 +46,7 @@ def draw_sankey(fig) -> None:
             0.66,
             [
                 ("DDR-deficient", 88, BRICK),
-                ("Proliferative", 90, NAVY),
+                ("Proliferative", 90, TEAL),
                 ("Quiescent", 62, SLATE),
             ],
         ),
@@ -46,22 +54,24 @@ def draw_sankey(fig) -> None:
             "Assay stratum",
             0.97,
             [
-                ("Targeted arm", 124, NAVY),
-                ("Control arm", 116, STEEL),
+                ("PARPi arm", 124, CHARCOAL_DARK),
+                ("Control arm", 116, CHARCOAL_MID),
             ],
         ),
     ]
 
     # Edges: (stage_idx, src_node, dst_node, weight, ribbon_color)
+    # Stage 2->3 routes 62 DDR-deficient + 62 non-DDR (= 124) into PARPi arm,
+    # matching Panel l's n=62 HRD-high vs n=62 HRD-low randomized PFS cohort.
     flows = [
-        # Stage 0 -> Stage 1 (sum = 152 + 88 = 240; dst sums: 92, 84, 64)
+        # Stage 0 -> Stage 1 (colored by target biological lineage)
         (0, "Discovery", "HRD / SBS3", 60, BRICK),
         (0, "Discovery", "MAPK-act.", 54, TEAL),
         (0, "Discovery", "Euploid WT", 38, SLATE),
         (0, "Replication", "HRD / SBS3", 32, BRICK),
         (0, "Replication", "MAPK-act.", 30, TEAL),
         (0, "Replication", "Euploid WT", 26, SLATE),
-        # Stage 1 -> Stage 2 (dst sums: 88, 90, 62)
+        # Stage 1 -> Stage 2 (colored by source biological lineage)
         (1, "HRD / SBS3", "DDR-deficient", 76, BRICK),
         (1, "HRD / SBS3", "Proliferative", 16, BRICK),
         (1, "MAPK-act.", "DDR-deficient", 10, TEAL),
@@ -70,13 +80,13 @@ def draw_sankey(fig) -> None:
         (1, "Euploid WT", "DDR-deficient", 2, SLATE),
         (1, "Euploid WT", "Proliferative", 12, SLATE),
         (1, "Euploid WT", "Quiescent", 50, SLATE),
-        # Stage 2 -> Stage 3 (dst sums: 124, 116)
-        (2, "DDR-deficient", "Targeted arm", 68, BRICK),
-        (2, "DDR-deficient", "Control arm", 20, BRICK),
-        (2, "Proliferative", "Targeted arm", 42, NAVY),
-        (2, "Proliferative", "Control arm", 48, NAVY),
-        (2, "Quiescent", "Targeted arm", 14, SLATE),
-        (2, "Quiescent", "Control arm", 48, SLATE),
+        # Stage 2 -> Stage 3 (colored by source transcriptomic lineage; PARPi = 62 + 62 = 124)
+        (2, "DDR-deficient", "PARPi arm", 62, BRICK),
+        (2, "DDR-deficient", "Control arm", 26, BRICK),
+        (2, "Proliferative", "PARPi arm", 46, TEAL),
+        (2, "Proliferative", "Control arm", 44, TEAL),
+        (2, "Quiescent", "PARPi arm", 16, SLATE),
+        (2, "Quiescent", "Control arm", 46, SLATE),
     ]
 
     total_n = 240.0
@@ -84,7 +94,6 @@ def draw_sankey(fig) -> None:
     node_w = 0.023
     usable_h = 0.96
 
-    # Compute y intervals (y0, y1) from top down for every node
     node_pos: dict[tuple[int, str], tuple[float, float, float, str]] = {}
     for s_idx, (title, x_pos, nodes) in enumerate(stages):
         total_gap = gap * max(len(nodes) - 1, 0)
@@ -124,9 +133,7 @@ def draw_sankey(fig) -> None:
 
             y_mid = 0.5 * (y_bot + y_top)
             label_str = f"{name}\n(n = {val})"
-            if s_idx == 0:
-                tx, ha = x_pos + node_w * 0.85, "left"
-            elif s_idx == len(stages) - 1:
+            if s_idx == len(stages) - 1:
                 tx, ha = x_pos - node_w * 0.85, "right"
             else:
                 tx, ha = x_pos + node_w * 0.85, "left"
@@ -139,12 +146,11 @@ def draw_sankey(fig) -> None:
                 fontsize=6.1,
                 fontweight="bold" if s_idx in (0, 3) else "normal",
                 color=INK,
-                bbox={"boxstyle": "round,pad=0.14", "facecolor": "white", "edgecolor": "none", "alpha": 0.78},
+                bbox={"boxstyle": "round,pad=0.14", "facecolor": "white", "edgecolor": "none", "alpha": 0.80},
                 zorder=6,
             )
             y_top = y_bot - gap
 
-    # Draw Bezier ribbons stacking smoothly from top down inside each source & target bar
     scale_by_stage = [
         (usable_h - gap * max(len(nodes) - 1, 0)) / total_n for _, _, nodes in stages
     ]
@@ -195,7 +201,7 @@ def draw_sankey(fig) -> None:
             Path(verts, codes),
             facecolor=col,
             edgecolor="none",
-            alpha=0.28,
+            alpha=0.26,
             zorder=2,
         )
         ax.add_patch(patch)

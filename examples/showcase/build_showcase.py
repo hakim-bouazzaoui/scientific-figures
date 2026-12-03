@@ -7,12 +7,15 @@ Run from repository root:
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import tempfile
 from pathlib import Path
 
 import matplotlib as mpl
 import numpy as np
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
 from scifig.adapters.fignimble import plan as plan_fignimble
 from scifig.contract import load_contract, validate_contract
@@ -30,7 +33,6 @@ ASSETS_DIR = SHOWCASE_DIR / "assets"
 
 NAVY = "#1B4965"
 TEAL = "#1F7A8C"
-STEEL = "#4A7C9B"
 BRICK = "#B54434"
 SLATE = "#64748B"
 
@@ -62,7 +64,7 @@ def generate_stats_artifacts() -> dict[str, Path]:
     sp_path = STATS_DIR / "superplot_stats.json"
     write_stats_result(sp_stats, sp_path)
 
-    # 2. Isogenic 4PL dose-response curves (PARP inhibitor across 8 concentrations)
+    # 2. Isogenic 4PL dose-response curves + seeded Isogenic WT control
     rng_dr = np.random.default_rng(108)
     base_doses = np.array([0.1, 1.0, 3.0, 10.0, 30.0, 100.0, 1000.0, 10000.0])
     doses_all, resp_all, grp_all = [], [], []
@@ -88,7 +90,20 @@ def generate_stats_artifacts() -> dict[str, Path]:
     dr_path = STATS_DIR / "dose_response_stats.json"
     write_stats_result(dr_stats, dr_path)
 
-    # 3. Phase II progression-free survival (n = 124, HRD-high vs HRD-low)
+    wt_means: list[float] = []
+    wt_sds: list[float] = []
+    for d in base_doses:
+        wt_center = 85.0 + (100.0 - 85.0) / (1.0 + (d / 4500.0) ** 0.7)
+        reps = np.clip(wt_center + rng_dr.normal(0.0, 2.2, size=4), 0.0, 106.0)
+        wt_means.append(float(np.mean(reps)))
+        wt_sds.append(float(np.std(reps, ddof=1)))
+    wt_path = STATS_DIR / "wt_control_viability.json"
+    wt_path.write_text(
+        json.dumps({"doses": base_doses.tolist(), "mean": wt_means, "sd": wt_sds}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    # 3. Phase II progression-free survival on PARPi (n = 124, HRD-high vs HRD-low)
     rng_km = np.random.default_rng(77)
     n_hi, n_lo = 62, 62
     arms = ["HRD-high"] * n_hi + ["HRD-low"] * n_lo
@@ -111,18 +126,18 @@ def generate_stats_artifacts() -> dict[str, Path]:
     return {
         "superplot": sp_path,
         "dose_response": dr_path,
+        "wt_control": wt_path,
         "survival": km_path,
     }
 
 
 def generate_circos_asset() -> Path:
-    """Render vector pyCirclize genome-wide CNV + SV Circos asset with Liberation Sans fonts."""
+    """Render vector pyCirclize genome-wide CNV + SV Circos asset at 1:1 target size."""
     from pycirclize import Circos
 
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     out_pdf = ASSETS_DIR / "circos_genome.pdf"
 
-    # Approximate autosomal GRCh38 chromosome lengths (Mb)
     sectors = {
         "1": 249, "2": 242, "3": 198, "4": 190, "5": 181, "6": 171, "7": 159,
         "8": 145, "9": 138, "10": 134, "11": 135, "12": 133, "13": 114, "14": 107,
@@ -130,6 +145,7 @@ def generate_circos_asset() -> Path:
     }
     rng = np.random.default_rng(123)
     show_labels = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "11", "13", "15", "17", "20", "22"}
+    hrd_loci = {"9", "13", "17"}
 
     circos_rc = {
         "font.family": "sans-serif",
@@ -140,20 +156,21 @@ def generate_circos_asset() -> Path:
     with mpl.rc_context(circos_rc):
         circos = Circos(sectors, space=2.4)
         for s_idx, sector in enumerate(circos.sectors):
+            is_hrd = sector.name in hrd_loci
             if sector.name in show_labels:
                 sector.text(
                     sector.name,
                     r=105,
-                    size=6.4,
+                    size=6.3,
                     adjust_rotation=False,
-                    color="#0F172A",
-                    fontweight="bold" if sector.name in {"9", "13", "17"} else "normal",
+                    color=BRICK if is_hrd else "#334155",
+                    fontweight="bold" if is_hrd else "normal",
                 )
+            # Quiet neutral outer ideograms so CNV & SV tracks stand out cleanly
             outer_track = sector.add_track((90, 96))
-            ideogram_col = NAVY if s_idx % 2 == 0 else STEEL
-            outer_track.axis(fc=ideogram_col, ec="#1E293B", lw=0.45)
+            ideogram_fc = "#CBD5E1" if is_hrd else ("#E2E8F0" if s_idx % 2 == 0 else "#F1F5F9")
+            outer_track.axis(fc=ideogram_fc, ec=BRICK if is_hrd else "#64748B", lw=0.65 if is_hrd else 0.4)
 
-            # CNV log2 ratio track (red outward amplifications, navy inward deletions)
             cnv_track = sector.add_track((67, 87))
             cnv_track.axis(fc="#F8FAFC", ec="#CBD5E1", lw=0.35)
             n_bins = max(8, int(sector.size // 7))
@@ -161,7 +178,7 @@ def generate_circos_asset() -> Path:
             vals = rng.normal(0.0, 0.28, size=n_bins)
             if sector.name == "8":
                 vals[len(vals) // 2 :] = np.clip(vals[len(vals) // 2 :] + 0.68, 0.2, 1.0)
-            if sector.name in {"13", "17", "9"}:
+            if sector.name in hrd_loci:
                 vals[: len(vals) // 2] = np.clip(vals[: len(vals) // 2] - 0.62, -1.0, -0.2)
             vals = np.clip(vals, -1.0, 1.0)
             bar_w = (sector.size / n_bins) * 0.72
@@ -172,7 +189,6 @@ def generate_circos_asset() -> Path:
             if np.any(neg_mask):
                 cnv_track.bar(x_mid[neg_mask], np.abs(vals[neg_mask]), width=bar_w, bottom=vals[neg_mask], vmin=-1.05, vmax=1.05, color=NAVY, lw=0)
 
-        # Highlighted somatic SV / translocation chords across HRD chromosomes
         sv_links = [
             (("13", 32, 39), ("17", 54, 61), BRICK, 0.56),
             (("9", 20, 27), ("17", 6, 13), BRICK, 0.50),
@@ -180,20 +196,27 @@ def generate_circos_asset() -> Path:
             (("3", 172, 180), ("13", 34, 42), TEAL, 0.48),
             (("1", 150, 158), ("6", 88, 96), TEAL, 0.45),
             (("2", 185, 193), ("19", 28, 35), TEAL, 0.42),
-            (("5", 72, 80), ("15", 50, 58), STEEL, 0.40),
+            (("5", 72, 80), ("15", 50, 58), SLATE, 0.40),
         ]
         for reg1, reg2, col, alpha in sv_links:
-            circos.link(reg1, reg2, r1=64, r2=64, color=col, alpha=alpha, lw=0.6)
+            circos.link(reg1, reg2, r1=64, r2=64, color=col, alpha=alpha, lw=0.65)
 
-        fig = circos.plotfig(figsize=(2.48, 2.24))
-        fig.text(
-            0.5,
-            0.012,
-            "Chr 1-22  |  CNV gain/loss  |  Somatic SVs",
-            ha="center",
-            va="bottom",
+        fig = circos.plotfig(figsize=(2.56, 2.26))
+        fig.subplots_adjust(bottom=0.09, top=0.95, left=0.04, right=0.96)
+        circos_handles = [
+            Patch(facecolor=BRICK, edgecolor="none", label="CNV gain"),
+            Patch(facecolor=NAVY, edgecolor="none", label="CNV loss"),
+            Line2D([0], [0], color=BRICK, lw=1.1, label="HRD SV"),
+        ]
+        fig.legend(
+            handles=circos_handles,
+            loc="lower center",
+            ncol=3,
+            frameon=False,
             fontsize=5.8,
-            color="#334155",
+            handlelength=1.0,
+            columnspacing=0.9,
+            bbox_to_anchor=(0.5, 0.0),
         )
         fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02, facecolor="white")
 

@@ -8,7 +8,7 @@ target:
   journal: null
   journal_profile_status: none
   width_mm: 212
-  height_mm: 266
+  height_mm: 264
 renderer:
   figure_type: multipanel
   preferred: fignimble
