@@ -1,0 +1,50 @@
+schema_version: 1
+figure_id: showcase_multiomic_hrd
+purpose: manuscript
+claim:
+  main: Synthetic multi-omic integration links HRD/SBS3 genomic instability to PARP inhibitor sensitivity and improved progression-free survival
+  results_question: How do genome-wide HRD signatures stratify transcriptomic pathways, isogenic organoid drug response, and cohort progression-free survival?
+target:
+  journal: null
+  journal_profile_status: none
+  width_mm: 212
+  height_mm: 266
+renderer:
+  figure_type: multipanel
+  preferred: fignimble
+  selected: fignimble
+  selection_reason: Multi-renderer manuscript composite integrating vector Bioicons, pyCirclize Circos, and scifig.plots panels
+style:
+  house_profile: house-figures4papers
+  medium_profile: manuscript
+  domain_profile: biomedical
+  semantic_colors:
+    HRD-high: "#B54434"
+    HRD-low: "#1B4965"
+    RAD51C-KO: "#1F7A8C"
+    WT: "#64748B"
+statistics:
+  stats_file: examples/showcase/stats/survival_stats.json
+  experimental_unit: donor_line_and_patient
+  replicate_structure: biological_and_technical
+  error_bar_type: SD
+  tests_declared:
+    - dunnett
+    - 4pl_hill
+    - logrank
+  multiple_testing_correction: dunnett_and_fdr_bh
+  annotation_style: explicit_p
+  domain_context: survival
+  normality_gate_used: false
+  evaluable_denominator_note: N = 240 donors in cohort Sankey; N = 4 donor lines per genotype (8 organoids/donor) in SuperPlot; n = 124 evaluable patients in PFS survival
+  alpha: 0.05
+accessibility:
+  color_only_encoding: false
+  redundant_encodings:
+    - marker_shape
+    - line_style
+    - direct_labels
+outputs:
+  - pdf
+  - png
+qc_level: review

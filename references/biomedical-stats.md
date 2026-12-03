@@ -68,12 +68,12 @@ scifig stats list-methods
 # Run statistical analyses and write schema-validated stats.json
 scifig stats describe data.tsv --group group --value value --out stats.json
 scifig stats compare data.tsv --method welch_t --group group --value value --out stats.json
-scifig stats compare data.tsv --method one_way_anova --posthoc tukey_hsd --group group --value value --out stats.json
-scifig stats categorical data.tsv --row arm --col response --method fisher_exact --out stats.json
+scifig stats compare data.tsv --method anova --posthoc tukey --group group --value value --out stats.json
+scifig stats categorical data.tsv --row arm --col response --method fisher --out stats.json
 scifig stats correlate data.tsv --x expr_a --y expr_b --method spearman --out stats.json
-scifig stats regress data.tsv --y outcome --x dose --method ols --out stats.json
+scifig stats regress data.tsv --y outcome --x dose --model ols --out stats.json
 scifig stats dose-response data.tsv --dose conc --response viability --model 4pl --out stats.json
-scifig stats survival km.tsv --analysis logrank --duration months --event event --group arm --out stats.json
+scifig stats survival km.tsv --method logrank --duration months --event event --group arm --out stats.json
 scifig stats agreement ratings.tsv --method icc --icc-model "ICC(2,1)" --cols r1 r2 r3 r4 --out stats.json
 
 # Validate an internal or external stats.json file (such as R lme4 exports)
@@ -81,7 +81,7 @@ scifig stats validate stats.json
 
 # Bind into manifest and check statistical provenance
 scifig audit --contract contract.yaml --stats stats.json output.pdf output.png
-scifig manifest contract.yaml --renderer matplotlib --stats stats.json --outputs output.pdf output.png --out manifest.json
+scifig manifest contract.yaml --renderer matplotlib --stats stats.json --output output.pdf --output output.png --write manifest.json
 ```
 
 ## 5. Biomedical domain profile and Fignimble composition

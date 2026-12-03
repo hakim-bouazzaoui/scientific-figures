@@ -145,7 +145,7 @@ Use [Fignimble](https://pachterlab.github.io/Fignimble/) first for manuscript mu
 
 ## Biomedical statistics & autonomous `scifig stats` CLI
 
-Consult `references/biomedical-stats.md` for statistical integrity rules and biomedical plotting conventions.
+Consult `references/biomedical-stats.md` and `AGENTS.md` for statistical integrity rules, biomedical plotting conventions, and Fignimble multi-renderer composition (see `examples/showcase/`).
 
 - Run `scifig stats list-methods` to discover all available methods, CLI flags, optional extras (`[stats]`, `[survival]`), and external R LMM/GLMM import guidance (`scifig stats validate <file> --import-external`).
 - Execute analyses independently of plotting (`scifig stats describe|compare|categorical|correlate|regress|dose-response|survival|agreement ... --out stats.json`) and pass the validated `stats.json` into `scifig.plots` primitives, `add_stat_brackets`, `scifig audit --contract ... --stats stats.json`, and `scifig manifest ... --stats stats.json`.
