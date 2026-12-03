@@ -2,9 +2,9 @@
 
 `scientific-figures` (`scifig`) is a Python library and CLI for statistical analysis, scientific plotting, multi-panel figure assembly, and automated layout quality control. It outputs vector masters (`PDF`, `SVG`), high-DPI rasters (`PNG`), and presentation decks (`PPTX`) from a single reproducible specification.
 
-![Four-panel translational oncology figure generated with scifig](docs/assets/example-multipanel.png)
+![Seven-panel translational oncology figure generated with scifig](docs/assets/example-multipanel.png)
 
-*Synthetic translational oncology example rendered end to end by [`examples/multipanel_oncology.py`](examples/multipanel_oncology.py): **(a)** four-parameter Hill dose-response curves with IC50 drop-lines, **(b)** biological-replicate SuperPlot (`N = 5` cohorts per arm, Welch t-test), **(c)** differential RNA-seq Volcano plot, and **(d)** Kaplan-Meier progression-free survival with 95% confidence bands, censoring ticks, log-rank p-value, and aligned number-at-risk table.*
+*Synthetic translational oncology figure rendered end to end by [`examples/multipanel_oncology.py`](examples/multipanel_oncology.py): **(a)** 4-parameter Hill dose-response with WT selectivity control, **(b)** nested in vivo Ki-67 SuperPlot (`N = 4` cohorts per arm, Dunnett test vs Vehicle), **(c)** DESeq2 differential RNA-seq Volcano plot, **(d)** Phase II RECIST v1.1 Waterfall with Wilson 95% CI response rate, **(e)** matched longitudinal Spider trajectories, **(f)** progression-free survival Kaplan-Meier curves with at-risk table, and **(g)** multivariable Cox proportional hazards Forest plot on the same cohort.*
 
 ## Why scifig
 
