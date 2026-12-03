@@ -44,7 +44,7 @@ def _write_fignimble_precedence_bundle(
             "        'axes.spines.top': _mpl.rcParams['axes.spines.top'],\n"
             "        'axes.spines.right': _mpl.rcParams['axes.spines.right'],\n"
             "        'font.size': float(_mpl.rcParams['font.size']),\n"
-            "    }}), encoding='utf-8')\n"
+            "    }), encoding='utf-8')\n"
         )
     panel_py.write_text(
         "def draw(fig):\n"
