@@ -142,3 +142,14 @@ Do not make `.codex/`, `.claude/`, or another provider directory the canonical s
 ## Fignimble: preferred multipanel composer
 
 Use [Fignimble](https://pachterlab.github.io/Fignimble/) first for manuscript multipanel and mixed-media composition; preserve Matplotlib, R/Bioconductor, SVG/Draw.io, BioCartoon and genomic renderers as panel producers. Simple plots and specialized stand-alone figures retain their existing routes. The dependency is optional. Read [Fignimble workflow](../../docs/FIGNIMBLE_INTEGRATION.md) before authoring, adapting or exporting. Use a verified journal profile rather than assuming an upstream preset is a current mandate. Never overwrite existing scientific sources or silently relabel manuscript references.
+
+## Biomedical statistics & autonomous `scifig stats` CLI
+
+Consult `references/biomedical-stats.md` for statistical integrity rules and biomedical plotting conventions.
+
+- Run `scifig stats list-methods` to discover all available methods, CLI flags, optional extras (`[stats]`, `[survival]`), and external R LMM/GLMM import guidance (`scifig stats validate <file> --import-external`).
+- Execute analyses independently of plotting (`scifig stats describe|compare|categorical|correlate|regress|dose-response|survival|agreement ... --out stats.json`) and pass the validated `stats.json` into `scifig.plots` primitives, `add_stat_brackets`, `scifig audit --contract ... --stats stats.json`, and `scifig manifest ... --stats stats.json`.
+- All `scifig.plots` primitives (`column-scatter`, `summary-errorbar`, `bar-points`, `grouped-scatter`, `superplot`, `estimation-plot`, `xy-kinetics`, `dose-response`, `kaplan-meier`, `forest-simple`, `bland-altman`, `waterfall`, `swimmer`, `spider-trajectory`, `proportions-ci`, `volcano`, `ma-plot`, `manhattan`, `qq-plot`, `pca-variance`, `mutational-spectrum`, `enrichment-dotplot`) are `Axes`/Fignimble-safe and never call `plt.figure()`.
+- Apply `style.domain_profile: "biomedical"` optionally without overriding verified journal typography, paper palettes, or physical canvas dimensions.
+- Enforce Nature/NEJM p-value formatting: explicit p-values by default, **mandatory explicit p-values in survival and oncology**, and opt-in stars only for experimental biology.
+

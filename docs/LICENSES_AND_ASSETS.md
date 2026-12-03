@@ -29,6 +29,13 @@ Do not copy upstream code merely because a repository is public. Record the lice
 | ComplexUpset | MIT | external R dependency |
 | forestplot | GPL-2.0 | external R dependency; no vendoring |
 | viz-bio-cell-mol | private project | delegated specialized backend |
+| prism-plot | MIT (drives proprietary GraphPad Prism) | methodological reference only; no dependency or vendored code |
+| ggprism | GPL-3.0 | clean-room inspiration of biomedical visual conventions only; zero copied code/themes |
+| ggpubr | GPL-2.0 | clean-room inspiration of experimental comparison plots only; zero copied code |
+| tidyplots | MIT | clean-room inspiration of modular plot composition only; zero copied code |
+| statannotations | MIT | clean-room inspiration of bracket stacking only; independent implementation |
+| SciPy / statsmodels | BSD-3-Clause | optional lazy Python extra `[stats]`; never silently installed |
+| lifelines | MIT | optional lazy Python extra `[survival]`; never silently installed |
 
 The `drawio-vector` adapter writes the open XML `.drawio` source itself and does not vendor third-party Draw.io/diagrams.net code. If a local diagrams.net/Draw.io executable is used to export PDF/SVG/PNG, that executable remains an external user/environment dependency and is never installed silently by this project.
 

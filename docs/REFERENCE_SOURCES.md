@@ -184,3 +184,15 @@ The catalogue and CLI code are BSD-2-Clause; the graphical desktop/web editor is
 
 - https://github.com/pachterlab/Fignimble (BSD-2-Clause, Lior Pachter, 2026); API target 0.3.2; https://pachterlab.github.io/Fignimble/.
 - No upstream engine is vendored. Local journal extensions reproduce its data schema, not an independent engine. See upstream LICENSE and dependency licenses (including PyMuPDF) before redistribution.
+
+## Biomedical statistics and plotting references (clean-room methodological inspirations)
+
+The biomedical extension independently implements clean-room Matplotlib primitives and statistical wrappers using modular optional Python libraries (`scipy` BSD-3-Clause, `statsmodels` BSD-3-Clause, `lifelines` MIT). No code, palettes, themes, or templates were copied from the following references:
+
+- **Achuan-2/prism-plot** (https://github.com/Achuan-2/prism-plot, MIT): Methodological reference for semantic column/XY experimental layouts, strict non-fabrication of p-values, results-linked significance brackets, and SHA-256 statistical provenance. GraphPad Prism is proprietary and Windows-bound; `scifig` provides an independent open-source macOS/Linux workflow.
+- **csdaw/ggprism** (https://github.com/csdaw/ggprism, **GPL >= 3.0**): Conceptual reference for clean biomedical axis conventions (outward ticks, open top/right spines, uncluttered error bars). Zero code or themes copied due to GPL boundary.
+- **kassambara/ggpubr** (https://github.com/kassambara/ggpubr, **GPL >= 2**): Conceptual reference for publication-oriented experimental comparison plots and p-value annotations. Zero code copied due to GPL boundary.
+- **jbengler/tidyplots** (https://github.com/jbengler/tidyplots, MIT): Conceptual reference for modular composition of tidy scientific plot layers. Zero code copied.
+- **trevismd/statannotations** (https://github.com/trevismd/statannotations, MIT): Conceptual reference for non-overlapping horizontal tiering of pairwise statistical brackets. Clean-room greedy interval scheduler implemented independently in `src/scifig/plots/annotations.py`.
+- **Methodological literature**: Lord et al. (JCB 2020) for SuperPlots separating biological and technical replicates; Ho et al. (Nature Methods 2019) for Gardner–Altman/Cumming estimation plots; Shrout & Fleiss (Psychological Bulletin 1979) Table 2 for explicit ICC(1,1)–ICC(3,k) formulations; Bland & Altman (Lancet 1986) for limits of agreement; COSMIC SBS96 canonical pyrimidine-context mutational spectrum ordering.
+

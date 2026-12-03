@@ -15,11 +15,20 @@ from typing import Any, Iterable
 from jsonschema import Draft202012Validator
 
 from .assets import load_asset_manifest
-from .contract import canonical_contract_sha256, load_contract
+from .contract import (
+    canonical_contract_sha256,
+    load_contract,
+    resolve_contract_stats_file,
+)
 from .figure_set import load_figure_set
 from .palette import canonical_palette_sha256, load_paper_palette
 from .qc import sha256_file
 from .resource_loader import resource_json
+from .stats.schema import (
+    StatsValidationError,
+    canonical_stats_sha256,
+    load_stats_result,
+)
 
 
 def _resolve(path: str | Path, root: Path) -> Path:
@@ -80,6 +89,9 @@ def capture_environment(
         "PyMuPDF",
         "fignimble",
         "biocartoon",
+        "scipy",
+        "statsmodels",
+        "lifelines",
         *extra_packages,
     ]
     package_names = list(dict.fromkeys(package_names))
@@ -100,6 +112,60 @@ def _dedupe_paths(paths: Iterable[str | Path], root: Path) -> list[Path]:
             seen.add(resolved)
             ordered.append(resolved)
     return ordered
+
+
+def _resolve_stats_path(
+    raw: str | Path,
+    root: Path,
+    contract_dir: Path | None = None,
+) -> Path:
+    candidate = Path(raw)
+    if candidate.is_absolute():
+        return candidate
+    rooted = root / candidate
+    if rooted.exists():
+        return rooted
+    if contract_dir is not None:
+        sibling = contract_dir / candidate
+        if sibling.exists():
+            return sibling
+    return rooted
+
+
+def _build_stats_records(
+    paths: Iterable[Path],
+    root: Path,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for path in paths:
+        rel = _relative(path, root)
+        if path.is_file():
+            loaded = load_stats_result(path)
+            records.append(
+                {
+                    "path": rel,
+                    "analysis_id": loaded["analysis_id"],
+                    "method": loaded["method"],
+                    "engine": loaded["engine"],
+                    "file_sha256": sha256_file(path),
+                    "canonical_sha256": canonical_stats_sha256(loaded),
+                    "bytes": path.stat().st_size,
+                }
+            )
+        else:
+            records.append(
+                {
+                    "path": rel,
+                    "analysis_id": None,
+                    "method": None,
+                    "engine": None,
+                    "file_sha256": None,
+                    "canonical_sha256": None,
+                    "bytes": None,
+                    "missing": True,
+                }
+            )
+    return records
 
 
 def _resolve_fignimble_report_path(report_ref: str | Path, root: Path) -> Path:
@@ -245,6 +311,7 @@ def build_figure_manifest(
     input_files: Iterable[str | Path] = (),
     code_files: Iterable[str | Path] = (),
     output_files: Iterable[str | Path] = (),
+    stats_files: Iterable[str | Path] = (),
     palette_path: str | Path | None = None,
     project_root: str | Path = ".",
     command: str | None = None,
@@ -260,6 +327,26 @@ def build_figure_manifest(
     resolved_inputs: list[str | Path] = list(input_files)
     resolved_code: list[str | Path] = list(code_files)
     resolved_outputs: list[str | Path] = list(output_files)
+
+    raw_stats: list[Path] = []
+    contract_stats_ref = resolve_contract_stats_file(contract)
+    if contract_stats_ref is not None:
+        raw_stats.append(
+            _resolve_stats_path(contract_stats_ref, root, contract_file.parent)
+        )
+    for raw_stat in stats_files:
+        raw_stats.append(_resolve_stats_path(raw_stat, root, contract_file.parent))
+
+    deduped_stats: list[Path] = []
+    seen_stats: set[Path] = set()
+    for stat_path in raw_stats:
+        resolved_stat = stat_path.resolve()
+        if resolved_stat not in seen_stats:
+            seen_stats.add(resolved_stat)
+            deduped_stats.append(resolved_stat)
+
+    if deduped_stats:
+        resolved_inputs.extend(deduped_stats)
 
     report_path: Path | None = None
     if fignimble_report is not None:
@@ -297,6 +384,8 @@ def build_figure_manifest(
             "sha256": canonical_palette_sha256(palette),
         }
 
+    stats_records = _build_stats_records(deduped_stats, root) if deduped_stats else []
+
     payload: dict[str, Any] = {
         "schema_version": 1,
         "figure_id": contract["figure_id"],
@@ -318,6 +407,8 @@ def build_figure_manifest(
         "environment": capture_environment(extra_packages),
         "command": command,
     }
+    if stats_records:
+        payload["statistics"] = {"files": stats_records}
     if report_path is not None:
         payload["fignimble_report"] = _relative(report_path, root)
         payload["biocartoon_audit"] = biocartoon_audit
@@ -328,7 +419,10 @@ def validate_manifest(payload: dict[str, Any]) -> None:
     schema = resource_json("figure-manifest.schema.json")
     errors = sorted(
         Draft202012Validator(schema).iter_errors(payload),
-        key=lambda err: list(err.absolute_path),
+        key=lambda err: [
+            (0, part) if isinstance(part, int) and not isinstance(part, bool) else (1, str(part))
+            for part in err.absolute_path
+        ],
     )
     if errors:
         messages = []
@@ -404,7 +498,56 @@ def audit_figure_manifest(
             actual = canonical_palette_sha256(load_paper_palette(resolved))
             if actual != palette.get("sha256"):
                 reasons.append(f"palette hash drift: {palette['path']}")
+
+    statistics_meta = manifest.get("statistics")
+    if isinstance(statistics_meta, dict):
+        for record in statistics_meta.get("files") or []:
+            if not isinstance(record, dict) or not record.get("path"):
+                continue
+            raw_path = Path(str(record["path"]))
+            resolved = raw_path if raw_path.is_absolute() else root / raw_path
+            if not resolved.is_file():
+                reasons.append(f"statistics missing: {record['path']}")
+                continue
+            if sha256_file(resolved) != record.get("file_sha256"):
+                reasons.append(f"statistics file hash drift: {record['path']}")
+            try:
+                loaded = load_stats_result(resolved)
+            except (StatsValidationError, ValueError, TypeError) as exc:
+                reasons.append(f"statistics invalid: {record['path']} ({exc})")
+                continue
+            actual_canonical = canonical_stats_sha256(loaded)
+            if actual_canonical != record.get("canonical_sha256"):
+                reasons.append(
+                    f"statistics canonical hash drift: {record['path']}"
+                )
     return reasons
+
+
+def _disambiguated_provenance_name(
+    record_path: str,
+    source_name: str,
+    *,
+    basename_count: int,
+    reserved: set[str],
+) -> str:
+    if basename_count == 1 and source_name not in reserved:
+        return source_name
+    flat = (
+        record_path.replace("\\", "/")
+        .replace(":", "_")
+        .replace("/", "__")
+        .lstrip("._")
+    )
+    candidate = flat or source_name
+    if candidate not in reserved:
+        return candidate
+    stem = Path(candidate).stem
+    suffix = Path(candidate).suffix
+    idx = 2
+    while f"{stem}__{idx}{suffix}" in reserved:
+        idx += 1
+    return f"{stem}__{idx}{suffix}"
 
 
 def package_figure(
@@ -451,19 +594,55 @@ def package_figure(
             }
         )
 
+    reserved_prov_names: set[str] = {"checksums.json"}
+
     palette = manifest.get("palette")
     if isinstance(palette, dict) and palette.get("path"):
         raw = Path(str(palette["path"]))
         source = raw if raw.is_absolute() else root / raw
         if source.is_file():
             shutil.copy2(source, out / "provenance" / source.name)
+            reserved_prov_names.add(source.name)
+
+    copied_stats: list[dict[str, str]] = []
+    stats_records = [
+        rec
+        for rec in ((manifest.get("statistics") or {}).get("files") or [])
+        if isinstance(rec, dict) and rec.get("path")
+    ]
+    basename_counts: dict[str, int] = {}
+    for rec in stats_records:
+        name = Path(str(rec["path"])).name
+        basename_counts[name] = basename_counts.get(name, 0) + 1
+
+    for rec in stats_records:
+        raw = Path(str(rec["path"]))
+        source = raw if raw.is_absolute() else root / raw
+        if not source.is_file():
+            continue
+        target_name = _disambiguated_provenance_name(
+            str(rec["path"]),
+            source.name,
+            basename_count=basename_counts.get(source.name, 1),
+            reserved=reserved_prov_names,
+        )
+        reserved_prov_names.add(target_name)
+        target = out / "provenance" / target_name
+        shutil.copy2(source, target)
+        copied_stats.append(
+            {
+                "file": str(target.relative_to(out)),
+                "source_path": str(rec["path"]),
+                "sha256": sha256_file(target),
+            }
+        )
+
+    checksums_payload: dict[str, Any] = {"schema_version": 1, "outputs": copied}
+    if copied_stats:
+        checksums_payload["statistics"] = copied_stats
 
     (out / "provenance" / "checksums.json").write_text(
-        json.dumps(
-            {"schema_version": 1, "outputs": copied},
-            indent=2,
-        )
-        + "\n",
+        json.dumps(checksums_payload, indent=2) + "\n",
         encoding="utf-8",
     )
     return out

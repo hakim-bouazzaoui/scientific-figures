@@ -132,3 +132,14 @@ When BioCartoon is useful, search the upstream catalogue, inspect candidate artw
 ## Fignimble: preferred multipanel composer
 
 Use [Fignimble](https://pachterlab.github.io/Fignimble/) first for manuscript multipanel and mixed-media composition; preserve Matplotlib, R/Bioconductor, SVG/Draw.io, BioCartoon and genomic renderers as panel producers. Simple plots and specialized stand-alone figures retain their existing routes. The dependency is optional. Read [Fignimble workflow](docs/FIGNIMBLE_INTEGRATION.md) before authoring, adapting or exporting. Use a verified journal profile rather than assuming an upstream preset is a current mandate. Never overwrite existing scientific sources or silently relabel manuscript references.
+
+## Biomedical statistics and experimental plotting
+
+Read [biomedical-stats.md](references/biomedical-stats.md) for the biostatistical workflow, integrity invariants, and plotting conventions.
+
+- Keep statistical analysis decoupled from rendering: run `scifig stats ...` (discover methods via `scifig stats list-methods`) or import validated external Python/R results (`lme4`/`glmmTMB`/`DESeq2`/`edgeR`/`limma`) into schema-validated `stats.json` (`schemas/stats-result.schema.json`).
+- Optional statistical dependencies (`[stats]` for `scipy`/`statsmodels`, `[survival]` for `lifelines`) remain modular, lazy-loaded, and never silently installed. Mixed models (LMM/GLMM) are imported via `stats.json` rather than wrapped in `statsmodels.MixedLM`.
+- Follow the seven statistical integrity invariants: distinguish biological vs technical replicates (SuperPlot grand summary strictly at biological level), label every error bar explicitly (`SD`, `SEM`, `IQR`, `CI95`), never auto-select tests via a normality gate, preserve sample sizes/effect sizes/CIs/raw & adjusted p-values, generate significance brackets (`add_stat_brackets`) strictly from real statistical results, distinguish `NA` from zero/negative in genomics with explicit `padj == 0` capping, and rasterize dense GWAS clouds (`> 5000` points) while keeping axes/text vector.
+- Annotation convention (Nature/NEJM): use explicit p-values (`style="explicit_p"`) by default; **explicit p-values are mandatory in `survival` and `oncology` contexts** (star-only notation is forbidden); star notation is opt-in for experimental biology (`domain_context="experimental"`).
+- Optional `style.domain_profile: "biomedical"` applies clean-room biomedical visual conventions without locking palette, physical dimensions, or target-journal typography. Keep strict clean-room boundaries against `prism-plot`, `ggprism` (GPL-3.0), `ggpubr` (GPL-2.0), `tidyplots`, and `statannotations`.
+

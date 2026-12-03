@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/scientific-figures/stats-result.schema.json",
+  "title": "Scientific Figures Statistical Result",
+  "type": "object",
+  "required": ["schema_version", "analysis_id", "method", "engine"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "analysis_id": {"type": "string", "minLength": 1},
+    "method": {"type": "string", "minLength": 1},
+    "engine": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"enum": ["scipy", "statsmodels", "lifelines", "R", "external", "numpy"]},
+        "version": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "design": {
+      "type": ["object", "null"],
+      "properties": {
+        "experimental_unit": {"type": ["string", "null"]},
+        "paired": {"type": ["boolean", "null"]},
+        "replicate_structure": {
+          "type": ["string", "null"],
+          "enum": ["independent", "biological_and_technical", "repeated_measures", "clustered", null]
+        },
+        "groups": {
+          "type": ["array", "null"],
+          "items": {"type": "string"}
+        },
+        "control_group": {"type": ["string", "null"]},
+        "domain_context": {
+          "type": ["string", "null"],
+          "enum": ["experimental", "clinical", "survival", "oncology", "genomics", null]
+        }
+      },
+      "additionalProperties": true
+    },
+    "sample_sizes": {
+      "type": ["object", "null"],
+      "properties": {
+        "total_n": {"type": ["integer", "null"], "minimum": 0},
+        "evaluable_n": {"type": ["integer", "null"], "minimum": 0},
+        "missing_n": {"type": ["integer", "null"], "minimum": 0},
+        "excluded_n": {"type": ["integer", "null"], "minimum": 0},
+        "n_per_group": {
+          "type": ["object", "null"],
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        },
+        "n_pairs": {"type": ["integer", "null"], "minimum": 0},
+        "excluded_incomplete_pairs": {"type": ["integer", "null"], "minimum": 0},
+        "biological_replicates_per_group": {
+          "type": ["object", "null"],
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        }
+      },
+      "additionalProperties": true
+    },
+    "parameters": {
+      "type": ["object", "null"],
+      "properties": {
+        "alternative": {"type": ["string", "null"]},
+        "equal_var": {"type": ["boolean", "null"]},
+        "ci_level": {"type": ["number", "null"], "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "correction": {"type": ["string", "null"]},
+        "icc_model": {"type": ["string", "null"]},
+        "seed": {"type": ["integer", "null"]},
+        "model_type": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "descriptives": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["group", "n"],
+        "properties": {
+          "group": {"type": "string", "minLength": 1},
+          "n": {"type": "integer", "minimum": 0},
+          "missing_n": {"type": ["integer", "null"], "minimum": 0},
+          "mean": {"type": ["number", "null"]},
+          "median": {"type": ["number", "null"]},
+          "sd": {"type": ["number", "null"], "minimum": 0},
+          "sem": {"type": ["number", "null"], "minimum": 0},
+          "q1": {"type": ["number", "null"]},
+          "q3": {"type": ["number", "null"]},
+          "iqr": {"type": ["number", "null"], "minimum": 0},
+          "min": {"type": ["number", "null"]},
+          "max": {"type": ["number", "null"]},
+          "ci_lower": {"type": ["number", "null"]},
+          "ci_upper": {"type": ["number", "null"]},
+          "ci_level": {"type": ["number", "null"], "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+          "ci_method": {"type": ["string", "null"]},
+          "proportion": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+          "events": {"type": ["integer", "null"], "minimum": 0},
+          "total": {"type": ["integer", "null"], "minimum": 0}
+        },
+        "additionalProperties": true
+      }
+    },
+    "omnibus": {
+      "type": ["object", "null"],
+      "properties": {
+        "method": {"type": ["string", "null"]},
+        "statistic": {"type": ["number", "null"]},
+        "df": {"type": ["number", "null"]},
+        "df_denom": {"type": ["number", "null"]},
+        "p_raw": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "effect_size": {"type": ["number", "null"]},
+        "effect_size_name": {"type": ["string", "null"]},
+        "ci_lower": {"type": ["number", "null"]},
+        "ci_upper": {"type": ["number", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "comparisons": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["group1", "group2"],
+        "properties": {
+          "group1": {"type": "string", "minLength": 1},
+          "group2": {"type": "string", "minLength": 1},
+          "method": {"type": ["string", "null"]},
+          "statistic": {"type": ["number", "null"]},
+          "p_raw": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+          "p_adjusted": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+          "adjustment_method": {"type": ["string", "null"]},
+          "significant": {"type": ["boolean", "null"]},
+          "alpha": {"type": ["number", "null"], "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+          "effect_size": {"type": ["number", "null"]},
+          "effect_size_name": {"type": ["string", "null"]},
+          "ci_lower": {"type": ["number", "null"]},
+          "ci_upper": {"type": ["number", "null"]},
+          "ci_level": {"type": ["number", "null"], "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+          "alternative": {"type": ["string", "null"]},
+          "n1": {"type": ["integer", "null"], "minimum": 0},
+          "n2": {"type": ["integer", "null"], "minimum": 0}
+        },
+        "additionalProperties": true
+      }
+    },
+    "model": {
+      "type": ["object", "null"],
+      "properties": {
+        "model_type": {"type": ["string", "null"]},
+        "formula": {"type": ["string", "null"]},
+        "converged": {"type": ["boolean", "null"]},
+        "r_squared": {"type": ["number", "null"]},
+        "adj_r_squared": {"type": ["number", "null"]},
+        "pseudo_r_squared": {"type": ["number", "null"]},
+        "concordance": {"type": ["number", "null"]},
+        "ic50": {"type": ["number", "null"]},
+        "ec50": {"type": ["number", "null"]},
+        "log10_ic50": {"type": ["number", "null"]},
+        "pic50": {"type": ["number", "null"]},
+        "hill_slope": {"type": ["number", "null"]},
+        "bottom": {"type": ["number", "null"]},
+        "top": {"type": ["number", "null"]},
+        "coefficients": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["term"],
+            "properties": {
+              "term": {"type": "string", "minLength": 1},
+              "estimate": {"type": ["number", "null"]},
+              "std_error": {"type": ["number", "null"]},
+              "statistic": {"type": ["number", "null"]},
+              "p_raw": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+              "p_adjusted": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+              "ci_lower": {"type": ["number", "null"]},
+              "ci_upper": {"type": ["number", "null"]},
+              "odds_ratio": {"type": ["number", "null"]},
+              "hazard_ratio": {"type": ["number", "null"]}
+            },
+            "additionalProperties": true
+          }
+        },
+        "fitted_curve": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {
+              "x": {"type": "number"},
+              "y": {"type": "number"},
+              "ci_lower": {"type": ["number", "null"]},
+              "ci_upper": {"type": ["number", "null"]}
+            },
+            "additionalProperties": true
+          }
+        },
+        "diagnostics": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "survival": {
+      "type": ["object", "null"],
+      "properties": {
+        "groups": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["group", "n", "events"],
+            "properties": {
+              "group": {"type": "string", "minLength": 1},
+              "n": {"type": "integer", "minimum": 0},
+              "events": {"type": "integer", "minimum": 0},
+              "median_survival": {"type": ["number", "null"]},
+              "median_ci_lower": {"type": ["number", "null"]},
+              "median_ci_upper": {"type": ["number", "null"]},
+              "timeline": {
+                "type": ["array", "null"],
+                "items": {"type": "number"}
+              },
+              "survival_function": {
+                "type": ["array", "null"],
+                "items": {"type": "number"}
+              },
+              "ci_lower": {
+                "type": ["array", "null"],
+                "items": {"type": ["number", "null"]}
+              },
+              "ci_upper": {
+                "type": ["array", "null"],
+                "items": {"type": ["number", "null"]}
+              },
+              "censored_times": {
+                "type": ["array", "null"],
+                "items": {"type": "number"}
+              },
+              "at_risk_table": {
+                "type": ["array", "null"],
+                "items": {
+                  "type": "object",
+                  "required": ["time", "at_risk"],
+                  "properties": {
+                    "time": {"type": "number"},
+                    "at_risk": {"type": "integer", "minimum": 0},
+                    "events": {"type": ["integer", "null"], "minimum": 0},
+                    "censored": {"type": ["integer", "null"], "minimum": 0}
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "logrank": {
+          "type": ["object", "null"],
+          "properties": {
+            "method": {"type": ["string", "null"]},
+            "statistic": {"type": ["number", "null"]},
+            "df": {"type": ["number", "null"]},
+            "p_raw": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+          },
+          "additionalProperties": true
+        },
+        "cox": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "agreement": {
+      "type": ["object", "null"],
+      "properties": {
+        "method": {"type": ["string", "null"]},
+        "bias": {"type": ["number", "null"]},
+        "sd_diff": {"type": ["number", "null"], "minimum": 0},
+        "loa_lower": {"type": ["number", "null"]},
+        "loa_upper": {"type": ["number", "null"]},
+        "bias_ci": {
+          "type": ["array", "null"],
+          "items": {"type": ["number", "null"]},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "loa_lower_ci": {
+          "type": ["array", "null"],
+          "items": {"type": ["number", "null"]},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "loa_upper_ci": {
+          "type": ["array", "null"],
+          "items": {"type": ["number", "null"]},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "proportional_bias_slope": {"type": ["number", "null"]},
+        "proportional_bias_p": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "kappa": {"type": ["number", "null"]},
+        "weighting": {"type": ["string", "null"]},
+        "icc_model": {"type": ["string", "null"]},
+        "icc": {"type": ["number", "null"]},
+        "f_statistic": {"type": ["number", "null"]},
+        "df1": {"type": ["number", "null"]},
+        "df2": {"type": ["number", "null"]},
+        "p_raw": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "ci_lower": {"type": ["number", "null"]},
+        "ci_upper": {"type": ["number", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "provenance": {
+      "type": ["object", "null"],
+      "properties": {
+        "source_file": {"type": ["string", "null"]},
+        "source_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "generated_by": {"type": ["string", "null"]},
+        "timestamp_utc": {"type": ["string", "null"]},
+        "external_script": {"type": ["string", "null"]},
+        "notes": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "warnings": {
+      "type": ["array", "null"],
+      "items": {"type": "string"}
+    }
+  },
+  "additionalProperties": true
+}

@@ -6,9 +6,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .base import adapter_plan
 from ..fignimble_journals import resolve_journal_preset
 from ..palette import canonical_palette_sha256, load_paper_palette, normalize_paper_palette
+from ..resource_loader import load_domain_profile
+from .base import adapter_plan
 
 
 def _load_palette_config(palette_path: str | Path, source: Path) -> dict[str, Any]:
@@ -42,6 +43,10 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
     output = Path(spec["output"]["path"]).resolve()
     if output.suffix.lower() not in {".pdf", ".svg", ".png", ".tif", ".tiff", ".eps", ".jpg", ".jpeg"}:
         raise ValueError("Unsupported Fignimble export suffix")
+    domain_profile = options.get("domain_profile")
+    if domain_profile is not None:
+        load_domain_profile(domain_profile)
+        domain_profile = domain_profile.strip()
     root = Path(out_dir).resolve()
     root.mkdir(parents=True, exist_ok=True)
     settings = {
@@ -55,6 +60,7 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
         "geometry": str(root / "fignimble-geometry.json"),
         "width_in": spec["output"].get("width_in"),
         "height_in": spec["output"].get("height_in"),
+        "domain_profile": domain_profile,
         "journal": None,
         "palette": None,
         "style_overrides": options.get("style_overrides") or {},
@@ -98,6 +104,7 @@ def plan(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
             "Inspect report, final-size rendering, scientific provenance and source assets; warnings remain advisory by default.",
         ],
         analysis={
+            "domain_profile": settings["domain_profile"],
             "journal": settings["journal"],
             "journal_profile": settings.get("journal_profile"),
             "palette": settings["palette"],

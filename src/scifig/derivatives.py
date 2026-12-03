@@ -116,6 +116,8 @@ def derive_medium(
             output["height_in"] = float(height_in)
 
     options["medium_profile"] = profile.get("profile_id")
+    if style.get("domain_profile") and "domain_profile" not in options:
+        options["domain_profile"] = str(style["domain_profile"])
     typography = profile.get("typography") or {}
     if purpose == "slides" and typography.get("base_pt_hint"):
         options["font_size"] = float(typography["base_pt_hint"])

@@ -33,12 +33,19 @@ dev = [
   "pytest>=8",
   "ruff>=0.6",
 ]
+stats = [
+  "scipy>=1.13",
+  "statsmodels>=0.14",
+]
+survival = [
+  "lifelines>=0.29",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"scifig.resources" = ["*.json", "*.yaml", "medium/*.yaml"]
+"scifig.resources" = ["*.json", "*.yaml", "medium/*.yaml", "domain/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

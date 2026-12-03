@@ -31,10 +31,28 @@ def _schema() -> dict[str, Any]:
     return resource_json("figure-contract.schema.json")
 
 
+def resolve_contract_stats_file(payload: dict[str, Any]) -> str | None:
+    """Return the declared stats file path from contract.statistics, if present."""
+
+    stats = payload.get("statistics")
+    if not isinstance(stats, dict):
+        return None
+    ref = stats.get("stats_file") or stats.get("results_file")
+    if isinstance(ref, str) and ref.strip():
+        return ref.strip()
+    return None
+
+
 def contract_validation_errors(payload: dict[str, Any]) -> list[str]:
     validator = Draft202012Validator(_schema())
     errors: list[str] = []
-    for error in sorted(validator.iter_errors(payload), key=lambda err: list(err.absolute_path)):
+    for error in sorted(
+        validator.iter_errors(payload),
+        key=lambda err: [
+            (0, part) if isinstance(part, int) and not isinstance(part, bool) else (1, str(part))
+            for part in err.absolute_path
+        ],
+    ):
         location = ".".join(str(part) for part in error.absolute_path) or "<root>"
         errors.append(f"{location}: {error.message}")
 
@@ -53,6 +71,38 @@ def contract_validation_errors(payload: dict[str, Any]) -> list[str]:
     renderer = payload.get("renderer") or {}
     if isinstance(renderer, dict) and renderer.get("selected") and not renderer.get("figure_type"):
         errors.append("renderer.figure_type is required when renderer.selected is set")
+
+    stats = payload.get("statistics")
+    if isinstance(stats, dict):
+        stats_file = stats.get("stats_file")
+        results_file = stats.get("results_file")
+        if isinstance(stats_file, str) and not stats_file.strip():
+            errors.append("statistics.stats_file must not be empty or whitespace-only")
+        if isinstance(results_file, str) and not results_file.strip():
+            errors.append("statistics.results_file must not be empty or whitespace-only")
+        if (
+            isinstance(stats_file, str)
+            and stats_file.strip()
+            and isinstance(results_file, str)
+            and results_file.strip()
+            and stats_file.strip() != results_file.strip()
+        ):
+            errors.append(
+                "statistics.stats_file and statistics.results_file conflict; "
+                "specify one canonical path"
+            )
+        if stats.get("stats_sha256") and not resolve_contract_stats_file(payload):
+            errors.append(
+                "statistics.stats_file (or statistics.results_file) is required "
+                "when statistics.stats_sha256 is set"
+            )
+        domain_context = stats.get("domain_context")
+        annotation_style = stats.get("annotation_style")
+        if domain_context in {"survival", "oncology"} and annotation_style == "stars":
+            errors.append(
+                f"statistics.annotation_style='stars' is not allowed for "
+                f"domain_context={domain_context!r}; use 'explicit_p' or 'none'"
+            )
     return errors
 
 
@@ -77,6 +127,34 @@ def contract_warnings(payload: dict[str, Any]) -> list[str]:
         provenance = payload.get("provenance") or {}
         if not provenance:
             warnings.append("final contract has no provenance metadata")
+
+    stats = payload.get("statistics")
+    if isinstance(stats, dict):
+        if stats.get("normality_gate_used") is True:
+            warnings.append(
+                "statistics.normality_gate_used is true; avoid selecting statistical "
+                "tests solely via normality testing"
+            )
+        tests_declared = stats.get("tests_declared")
+        mtc = stats.get("multiple_testing_correction")
+        if (
+            isinstance(tests_declared, list)
+            and len(tests_declared) > 1
+            and not (isinstance(mtc, str) and mtc.strip())
+        ):
+            warnings.append(
+                "statistics declares multiple tests without specifying "
+                "statistics.multiple_testing_correction"
+            )
+        if (
+            payload.get("qc_level") == "final"
+            and resolve_contract_stats_file(payload)
+            and not stats.get("stats_sha256")
+        ):
+            warnings.append(
+                "final contract references a stats file but has no "
+                "statistics.stats_sha256 hash"
+            )
     return warnings
 
 

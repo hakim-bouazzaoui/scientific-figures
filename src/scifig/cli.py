@@ -48,11 +48,13 @@ from .qc import (
     audit_against_journal_profile,
     audit_color_set,
     audit_outputs,
+    audit_statistics_contract,
     findings_summary,
     write_audit_report,
 )
 from .registry import route_renderer
 from .render_spec import RenderSpecValidationError, load_render_spec
+from .stats_cli import register_stats_subparsers
 from .templates import get_template, init_template, list_templates
 
 
@@ -204,9 +206,42 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         findings.extend(color_accessibility["findings"])
 
     if args.contract:
-        contract_accessibility = audit_accessibility_contract(load_contract(args.contract))
+        loaded_contract = load_contract(args.contract)
+        contract_accessibility = audit_accessibility_contract(loaded_contract)
         report["contract_accessibility"] = contract_accessibility
         findings.extend(contract_accessibility["findings"])
+
+        stats_payload = None
+        if getattr(args, "stats", None):
+            from .stats.schema import load_stats_result
+
+            stats_payload = load_stats_result(args.stats)
+        if getattr(args, "project_root", None):
+            project_root = str(args.project_root)
+        else:
+            raw_stats_section = loaded_contract.get("statistics")
+            stats_ref = (
+                (raw_stats_section.get("stats_file") or raw_stats_section.get("results_file"))
+                if isinstance(raw_stats_section, dict)
+                else None
+            )
+            contract_dir = Path(args.contract).resolve().parent
+            if isinstance(stats_ref, str) and stats_ref.strip():
+                candidate_cwd = Path(stats_ref.strip())
+                candidate_dir = contract_dir / stats_ref.strip()
+                if candidate_cwd.is_file() and not candidate_dir.is_file():
+                    project_root = "."
+                else:
+                    project_root = str(contract_dir)
+            else:
+                project_root = "."
+        statistics_audit = audit_statistics_contract(
+            loaded_contract,
+            project_root=project_root,
+            stats_payload=stats_payload,
+        )
+        report["contract_statistics"] = statistics_audit
+        findings.extend(statistics_audit["findings"])
 
     report["strict"] = args.strict
     report["summary"] = findings_summary([{"findings": findings}])
@@ -243,6 +278,7 @@ def _cmd_manifest(args: argparse.Namespace) -> int:
         input_files=args.input,
         code_files=args.code,
         output_files=args.output,
+        stats_files=args.stats,
         palette_path=args.palette,
         project_root=args.project_root,
         command=args.command,
@@ -329,6 +365,10 @@ def _cmd_render(args: argparse.Namespace) -> int:
             bound_palette = _resolve_contract_palette(contract, args.contract, cwd=args.cwd)
             if bound_palette is not None:
                 options["palette_path"] = str(bound_palette)
+        if "domain_profile" not in options:
+            contract_style = contract.get("style") or {}
+            if isinstance(contract_style, dict) and contract_style.get("domain_profile"):
+                options["domain_profile"] = str(contract_style["domain_profile"])
     out_dir = Path(args.out_dir) if args.out_dir else Path(".scifig") / "render-plans" / Path(args.spec).stem
     plan = plan_adapter(spec, out_dir)
     plan_path = Path(args.plan_out) if args.plan_out else out_dir / "adapter-plan.json"
@@ -485,6 +525,8 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--geometry")
     audit.add_argument("--palette")
     audit.add_argument("--contract")
+    audit.add_argument("--stats", help="optional validated stats.json file for statistical integrity audit")
+    audit.add_argument("--project-root", help="project root for resolving contract-relative stats_file paths")
     audit.add_argument("--report")
     audit.add_argument("--qa-dir")
     audit.add_argument("--min-dpi", type=float, default=None, help="minimum required physical DPI for raster outputs")
@@ -573,6 +615,12 @@ def build_parser() -> argparse.ArgumentParser:
     manifest.add_argument("--input", action="append", default=[])
     manifest.add_argument("--code", action="append", default=[])
     manifest.add_argument("--output", action="append", default=[])
+    manifest.add_argument(
+        "--stats",
+        action="append",
+        default=[],
+        help="validated stats.json file(s) to hash and record",
+    )
     manifest.add_argument("--package", action="append", default=[])
     manifest.add_argument("--command")
     manifest.add_argument("--fignimble-report", help="Fignimble info JSON, render plan JSON, or plan directory")
@@ -630,6 +678,7 @@ def build_parser() -> argparse.ArgumentParser:
     template_init.set_defaults(func=_cmd_template)
 
     register_orchestration_subparsers(sub)
+    register_stats_subparsers(sub)
     return parser
 
 
@@ -640,6 +689,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return int(args.func(args))
     except (
         FileNotFoundError,
+        ImportError,
         KeyError,
         ValueError,
         TypeError,
