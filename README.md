@@ -113,19 +113,24 @@ finalize_figure(fig, "results/fig1", formats=["pdf", "svg", "png"], dpi=300)
 
 ### Command line: one dataset, one figure
 
-For a standalone plot from a TSV or CSV table, run the test once into `stats.json`, initialize one of the 47 built-in templates (`scifig template list` shows them all), preview the render plan, and execute it:
+For a standalone plot from a TSV or CSV table, run the statistical test into `stats.json`, initialize and render any of the built-in templates directly from CLI flags (mapping custom column names via `--col` or `--value` / `--group` / `--dose` / `--response`, attaching `--stats`, rendering PDF/SVG/PNG in one step, and inspecting with `--preview`):
 
 ```bash
-scifig stats compare data/cohort.tsv --method welch_t --group arm --value readout --out stats.json
+scifig stats compare data/cohort.csv --method welch_t --group arm --value foci_count --out stats.json
 
 scifig template init column-scatter fig1 \
   --out-dir .scifig/figures/fig1 \
-  --data data/cohort.tsv \
-  --claim "Treatment increases biomarker readout relative to Control"
+  --data data/cohort.csv \
+  --stats stats.json \
+  --group arm --value foci_count --ylabel "Foci / cell" \
+  --claim "Treatment alters foci count relative to Control" \
+  --execute --preview
 
-scifig render .scifig/figures/fig1/render.yaml            # dry-run plan
-scifig render .scifig/figures/fig1/render.yaml --execute  # write PDF / SVG
+scifig audit .scifig/figures/fig1 --strict
+scifig preview .scifig/figures/fig1 --ansi --no-open
 ```
+
+Explore every command, option, and copy-paste example anytime with `scifig help [command]`, `scifig template list --human`, and `scifig template show <template_id> --human`.
 
 ### Command line: full manuscript workflow
 
@@ -153,16 +158,15 @@ scifig palette freeze .scifig/paper-palette.yaml
 scifig palette bind .scifig/paper-palette.yaml .scifig/figures/fig1/contract.yaml
 ```
 
-**4. Audit outputs, lock checksums, and derive slides.** Inspect the rendered files for font, collision, contrast, or statistical issues, write a reproducibility manifest, and render a 16:9 slide derivative:
+**4. Audit outputs, lock checksums, and derive slides.** Inspect the rendered files for font, collision, contrast, or statistical issues, preview them in HTML5/terminal ANSI, write a reproducibility manifest, and render a 16:9 slide derivative:
 
 ```bash
-scifig audit results/fig1.pdf results/fig1.svg \
-  --palette .scifig/paper-palette.yaml \
-  --contract .scifig/figures/fig1/contract.yaml \
-  --stats stats.json
+scifig audit .scifig/figures/fig1 --palette .scifig/paper-palette.yaml --strict
+scifig preview .scifig/figures/fig1 --no-open
 
 scifig manifest .scifig/figures/fig1/contract.yaml \
-  --renderer matplotlib --stats stats.json --output results/fig1.pdf \
+  --renderer matplotlib --stats stats.json \
+  --output .scifig/figures/fig1/output.pdf --output .scifig/figures/fig1/output.png \
   --write .scifig/figures/fig1/manifest.json
 scifig repro-check .scifig/figures/fig1/manifest.json
 

@@ -37,9 +37,12 @@ scifig palette cross-check .scifig/paper-palette.yaml .scifig/figures/*/contract
 
 Here `freeze` means **record a reproducible snapshot**, not make the palette immutable forever. It normalizes hexadecimal colors, switches the current version to `status: frozen`, and writes a SHA-256 lock. Use `scifig palette thaw` to return it to editable draft status, change colors or semantic roles deliberately, then freeze again to create a new snapshot/hash. Existing figure contracts keep the hash of the snapshot they used. Cross-figure drift is advisory by default; add `--strict` only for a deliberate final reproduction gate.
 
-## 4. Audit rendered outputs
+## 4. Audit and preview rendered outputs
 
 ```bash
+# Audit explicit files or point directly at a figure directory
+scifig audit .scifig/figures/fig2 --min-dpi 300 --strict
+
 scifig audit results/fig2.pdf results/fig2.png results/fig2.svg \
   --min-dpi 300 \
   --journal-profile .scifig/journals/target.json \
@@ -50,9 +53,12 @@ scifig audit results/fig2.pdf results/fig2.png results/fig2.svg \
   --qa-dir results/qc \
   --report .scifig/figures/fig2/audit.json \
   --strict
+
+# Build raster PNG preview, offline HTML5 QC inspector, and optional ANSI terminal art
+scifig preview .scifig/figures/fig2 --ansi --no-open
 ```
 
-The auditor inspects rasters (including physical PNG `pHYs` DPI against `--min-dpi`), PDFs (extractable text, fonts, replacement glyphs, physical `width_mm`/`height_mm`, span `min_font_pt`/`max_font_pt`, and text collisions), `.svg` masters (valid XML, `viewBox`, text extraction, replacement glyphs, external `<image>` hrefs, and typography tics), optional `--journal-profile` compliance, declared panel alignment in physical points, palette contrast/perceptual separation, contract-level accessibility (`contract_accessibility`), and statistical integrity (`contract_statistics`, verifying `stats_sha256` drift, explicit error-bar types, multiple-testing corrections, and mandatory explicit p-values in survival/oncology). By default only errors return exit code `2`; passing `--strict` turns any warning or error into a blocking exit code `2` gate. The 1.5 pt alignment tolerance is an internal QC target, not a journal rule.
+The auditor inspects rasters (including physical PNG `pHYs` DPI against `--min-dpi`), PDFs (extractable text, fonts, replacement glyphs, physical `width_mm`/`height_mm`, span `min_font_pt`/`max_font_pt`, and text collisions), `.svg` masters (valid XML, `viewBox`, text extraction, replacement glyphs, external `<image>` hrefs, and typography tics), optional `--journal-profile` compliance, declared panel alignment in physical points, palette contrast/perceptual separation, contract-level accessibility (`contract_accessibility`), and statistical integrity (`contract_statistics`, verifying `stats_sha256` drift, explicit error-bar types, multiple-testing corrections, and mandatory explicit p-values in survival/oncology). Passing a directory automatically discovers `output.*` / `figure.*`, `contract.yaml`, and `stats.json`. `scifig preview` writes a self-contained HTML5 viewer (`preview.html` with zoom, physical column-width simulation, collision overlays, and font/QC metadata) plus a high-DPI PNG and optional 24-bit ANSI terminal thumbnail (`--ansi`). By default only audit errors return exit code `2`; passing `--strict` turns any warning or error into a blocking exit code `2` gate. The 1.5 pt alignment tolerance is an internal QC target, not a journal rule.
 
 ### Export an SVG master to embedded-font PDF and exact-DPI PNG
 
@@ -95,24 +101,31 @@ scifig package \
 
 Packaging refuses a drifted manifest and creates a portable bundle containing the contract, manifest, rendered outputs, palette when available, and checksums.
 
-## 7. Discover, initialize, and render a reusable template
+## 7. Discover, initialize, render, and inspect a reusable template
 
 ```bash
-scifig template list
-scifig template show roc
-scifig template init roc fig3a \
+scifig template list --status ready --human
+scifig template show column-scatter --human
+scifig help template init
+
+# Zero-YAML CLI pipeline with column mapping, bound stats.json, PDF/SVG/PNG output, and preview
+scifig template init column-scatter fig3a \
   --out-dir .scifig/figures/fig3a \
-  --data data/fig3a.tsv \
-  --claim "The model separates positive and negative observations"
+  --data data/fig3a.csv \
+  --stats .scifig/figures/fig3a/stats.json \
+  --col group=arm --col value=foci_count \
+  --opt layout=beeswarm \
+  --ylabel "Foci / cell" \
+  --claim "Knockout increases foci relative to WT" \
+  --results-question "How do knockouts alter foci counts?" \
+  --execute --preview --no-open
 
-# Plan first
+# Or plan and apply runtime overrides separately:
 scifig render .scifig/figures/fig3a/render.yaml
-
-# Execute intentionally
-scifig render .scifig/figures/fig3a/render.yaml --execute
+scifig render .scifig/figures/fig3a/render.yaml --contract .scifig/figures/fig3a/contract.yaml --formats pdf png --execute --preview --no-open
 ```
 
-External adapters never install their own dependencies. Plan files and generated scripts/configuration remain inspectable.
+External adapters never install their own dependencies. Plan files and generated scripts/configuration remain inspectable. For tabular Matplotlib templates, `.csv` comma delimiters are auto-detected, any custom column header can be mapped via `--col CANONICAL=COLUMN` or shorthand flags (`--group`, `--value`, `--replicate`, `--dose`, `--response`, `--duration`, `--event`, etc.), any option shown by `scifig template show <id> --human` can be set via repeatable `--opt KEY=VALUE` (for example, `--opt show_risk_table=true` or `--opt hspace=0.45`), and `--no-open` suppresses desktop browser opening during headless runs.
 
 ## 8. Build, audit, and optionally export ELN provenance for a figure set
 

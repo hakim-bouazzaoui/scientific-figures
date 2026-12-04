@@ -11,18 +11,23 @@ This status is part of the template metadata and should not be hidden by an agen
 ## Discover and initialize
 
 ```bash
-scifig template list
-scifig template list --category oncology
-scifig template list --status ready
-scifig template show oncoprint
+scifig template list --human
+scifig template list --category oncology --human
+scifig template list --status ready --human
+scifig template show column-scatter --human
 
-scifig template init roc fig2a \
+scifig template init column-scatter fig2a \
   --out-dir .scifig/figures/fig2a \
-  --claim "The model discriminates pathogenic from benign variants" \
-  --data data/fig2a.tsv
+  --claim "Knockout increases DNA damage foci relative to WT" \
+  --data data/fig2a.csv \
+  --stats stats/fig2a.json \
+  --col group=arm --col value=foci_count \
+  --ylabel "Foci / cell" \
+  --formats pdf svg png \
+  --execute --preview --no-open
 ```
 
-Initialization writes a `contract.yaml`, `render.yaml`, `template.json`, and a short local README. Placeholder paths beginning with `REPLACE_WITH_` must be resolved explicitly before rendering.
+`scifig template show <template_id> --human` lists required/optional columns, column aliases, supported `render.yaml` / CLI options, and a ready-to-run command example. Initialization writes `contract.yaml`, `render.yaml`, `template.json`, and a short `README.md`. Manuscript Matplotlib templates default to `10.0 pt` base typography, `pdf`/`svg`/`png` outputs, and automatic `domain_profile: biomedical` on biomedical categories (use `--domain-profile none` to opt out). Comma delimiters are auto-detected for `.csv` inputs, arbitrary user column headers can be mapped with `--col CANONICAL=COLUMN` or shorthand flags (`--group`, `--value`, `--replicate`, `--dose`, `--response`, `--duration`, `--event`, etc.), any template-specific option can be passed via repeatable `--opt KEY=VALUE` (such as `--opt show_risk_table=true` or `--opt layout=beeswarm`), and `--no-open` suppresses desktop browser launches when generating `--preview`. Placeholders beginning with `REPLACE_WITH_` remain invalid until resolved.
 
 ## Core executable templates
 

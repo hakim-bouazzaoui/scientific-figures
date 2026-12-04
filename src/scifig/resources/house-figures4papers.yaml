@@ -6,7 +6,7 @@ provenance:
   integration: clean-room reimplementation of observed visual conventions
   upstream_code_vendored: false
 typography:
-  family: [Arial, Helvetica, DejaVu Sans, sans-serif]
+  family: [Arial, Helvetica, Liberation Sans, DejaVu Sans, sans-serif]
   base_pt: 16
   compact_panel_pt: [15, 16]
   large_comparison_pt: 24
@@ -36,6 +36,7 @@ palette:
   neutral: '#CFCECE'
   highlight: '#FFD700'
   teal: '#42949E'
+  teal_deep: '#1F7A8C'
   violet: '#9A4D8E'
   gray_mid: '#767676'
   gray_dark: '#4D4D4D'

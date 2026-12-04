@@ -28,6 +28,7 @@ PALETTE: dict[str, str] = {
     "neutral": "#CFCECE",
     "highlight": "#FFD700",
     "teal": "#42949E",
+    "teal_deep": "#1F7A8C",
     "violet": "#9A4D8E",
     "gray_mid": "#767676",
     "gray_dark": "#4D4D4D",
@@ -37,11 +38,11 @@ PALETTE: dict[str, str] = {
 
 DEFAULT_COLORS = (
     PALETTE["blue_main"],
-    PALETTE["green_3"],
     PALETTE["red_strong"],
-    PALETTE["teal"],
+    PALETTE["teal_deep"],
     PALETTE["violet"],
-    PALETTE["neutral"],
+    PALETTE["blue_secondary"],
+    PALETTE["gray_dark"],
 )
 
 _DOMAIN_FORBIDDEN_RC_KEYS: frozenset[str] = frozenset(
@@ -97,7 +98,13 @@ class FigureStyle:
     font_size: float = 16
     axes_linewidth: float = 2.5
     line_width: float = 2.4
-    font_family: tuple[str, ...] = ("Arial", "Helvetica", "DejaVu Sans", "sans-serif")
+    font_family: tuple[str, ...] = (
+        "Arial",
+        "Helvetica",
+        "Liberation Sans",
+        "DejaVu Sans",
+        "sans-serif",
+    )
     use_tex: bool = False
     show_top_spine: bool = False
     show_right_spine: bool = False

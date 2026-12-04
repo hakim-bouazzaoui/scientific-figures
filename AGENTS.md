@@ -227,13 +227,21 @@ Read `references/house-style.md`, `references/visual-foundations.md`, `reference
 
 ### Single Figure via Template + Independent `stats.json`
 ```bash
-scifig template list
-scifig stats compare data/cohort.tsv --method welch_t --group arm --value score --out .scifig/figures/fig1/stats.json
-scifig template init column-scatter fig1 --out-dir .scifig/figures/fig1 --data data/cohort.tsv --claim "Treatment increases score"
-scifig validate .scifig/figures/fig1/contract.yaml
-scifig route --contract .scifig/figures/fig1/contract.yaml --write-back
-scifig render .scifig/figures/fig1/render.yaml            # dry-run plan
-scifig render .scifig/figures/fig1/render.yaml --execute  # render outputs
+scifig template list --human
+scifig template show column-scatter --human
+scifig help template init
+
+scifig stats compare data/cohort.csv --method welch_t --group arm --value foci_count --out .scifig/figures/fig1/stats.json
+scifig template init column-scatter fig1 \
+  --out-dir .scifig/figures/fig1 \
+  --data data/cohort.csv \
+  --stats .scifig/figures/fig1/stats.json \
+  --group arm --value foci_count --ylabel "Foci / cell" \
+  --claim "Treatment increases score" \
+  --execute --preview
+
+scifig audit .scifig/figures/fig1 --min-dpi 300 --strict
+scifig preview .scifig/figures/fig1 --ansi --no-open
 ```
 
 ### Multi-Panel Manuscript Figure (Fignimble + External Renderers + Strict QC)

@@ -122,11 +122,15 @@ def derive_medium(
     if purpose == "slides" and typography.get("base_pt_hint"):
         options["font_size"] = float(typography["base_pt_hint"])
     elif purpose == "web":
-        options.setdefault("font_size", 14.0)
+        options["font_size"] = float(typography.get("base_pt_hint") or 14.0)
     if purpose == "slides":
+        output.pop("formats", None)
+        options.pop("formats", None)
         output["path"] = str(root / "figure.svg")
         options["transparent"] = True
     elif purpose == "web":
+        output.pop("formats", None)
+        options.pop("formats", None)
         output["path"] = str(root / "figure.svg")
     else:
         output["path"] = str(root / "figure.pdf")
@@ -155,9 +159,13 @@ def derive_powerpoint_bundle(
     options = spec.setdefault("options", {})
     options["transparent"] = True
     svg_spec = deepcopy(spec)
+    svg_spec["output"].pop("formats", None)
+    svg_spec.get("options", {}).pop("formats", None)
     svg_spec["output"]["path"] = str(root / "figure.svg")
     svg_path = save_render_spec(svg_spec, root / "render-svg.yaml")
     png_spec = deepcopy(spec)
+    png_spec["output"].pop("formats", None)
+    png_spec.get("options", {}).pop("formats", None)
     png_spec["output"]["path"] = str(root / "figure.png")
     png_spec["output"]["dpi"] = int((resource_yaml("medium/slides.yaml").get("export") or {}).get("raster_dpi_default", 200))
     png_path = save_render_spec(png_spec, root / "render-png.yaml")
