@@ -9,7 +9,7 @@ canvas:
   note: Verify the actual target journal before final submission.
 typography:
   inspect_at_final_physical_size: true
-  preferred_family: [Arial, Helvetica, DejaVu Sans, sans-serif]
+  preferred_family: [Arial, Helvetica, Liberation Sans, DejaVu Sans, sans-serif]
   minimum_final_text_pt_hint: 7
   panel_label_pt_hint: 8
 layout:

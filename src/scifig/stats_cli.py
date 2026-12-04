@@ -1376,11 +1376,42 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
     stats_parser = subparsers.add_parser(
         "stats",
         help="run renderer-independent biomedical statistical analyses and validate stats.json",
+        description=(
+            "Run renderer-independent biomedical statistical analyses on CSV/TSV tables, "
+            "validate or import external R/Python stats.json payloads, and query supported "
+            "methods and integrity policies. Emits schema-validated JSON to stdout and "
+            "optionally writes --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats list-methods\n"
+            "  scifig stats describe cohort.tsv --value tumor_volume_mm3 --group treatment_arm --out stats_desc.json\n"
+            "  scifig stats compare cohort.tsv --value tumor_volume_mm3 --group treatment_arm --method welch_t --out stats_welch.json\n"
+            "  scifig stats survival clinical_os.tsv --duration os_months --event death --group arm --method km_logrank --out stats_km.json\n"
+            "  scifig stats validate r_lmm_summary.json --import-external --source-file cohort.tsv --external-script fit_lmm.R --out stats.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     stats_sub = stats_parser.add_subparsers(dest="stats_command", required=True)
 
     # 1. describe
-    p_desc = stats_sub.add_parser("describe", help="descriptive statistics (continuous or proportions)")
+    p_desc = stats_sub.add_parser(
+        "describe",
+        help="descriptive statistics (continuous or proportions)",
+        description=(
+            "Reads a CSV or TSV table and computes descriptive summary statistics, optionally "
+            "stratified by --group. Supply --value for continuous metrics (mean, median, SD, "
+            "SEM, Q1/Q3/IQR, min/max, and CI) or --event / --events + --total for binomial "
+            "proportions. Writes schema-validated stats.json to stdout and optional --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats describe cohort.tsv --value tumor_volume_mm3 --group treatment_arm --out stats_desc.json\n"
+            "  scifig stats describe trial_response.csv --event responder --group arm --prop-ci-method wilson --out stats_prop.json\n"
+            "  scifig stats describe center_counts.tsv --events responders --total enrolled --group center --prop-ci-method clopper_pearson"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p_desc.add_argument("input", help="input CSV or TSV table")
     p_desc.add_argument("--value", help="continuous numeric value column")
     p_desc.add_argument("--event", help="binary event column for proportions")
@@ -1388,26 +1419,45 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
     p_desc.add_argument("--total", help="pre-aggregated total count column")
     p_desc.add_argument("--group", help="optional grouping column")
     p_desc.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
-    p_desc.add_argument("--ci-level", type=float, default=0.95)
-    p_desc.add_argument("--ci-method", default="t_interval", choices=["t", "t_interval", "bootstrap"])
+    p_desc.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level between 0 and 1 (default: 0.95)")
+    p_desc.add_argument("--ci-method", default="t_interval", choices=["t", "t_interval", "bootstrap"], help="confidence interval method for continuous values (default: t_interval)")
     p_desc.add_argument(
         "--prop-ci-method",
         default="wilson",
         choices=["wilson", "clopper_pearson", "exact", "beta"],
+        help="binomial confidence interval method for proportions (default: wilson)",
     )
-    p_desc.add_argument("--seed", type=int, default=0)
-    p_desc.add_argument("--analysis-id")
+    p_desc.add_argument("--seed", type=int, default=0, help="random seed for deterministic bootstrap CIs (default: 0)")
+    p_desc.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_desc.add_argument(
         "--domain-context",
         default="experimental",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: experimental)",
     )
-    p_desc.add_argument("--experimental-unit")
+    p_desc.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., mouse, patient)")
     p_desc.add_argument("--out", help="write validated stats.json to path")
     p_desc.set_defaults(func=_cmd_describe)
 
     # 2. compare
-    p_cmp = stats_sub.add_parser("compare", help="2-group, paired, omnibus, and post-hoc comparisons")
+    p_cmp = stats_sub.add_parser(
+        "compare",
+        help="2-group, paired, omnibus, and post-hoc comparisons",
+        description=(
+            "Reads a CSV or TSV table and executes explicit 2-group, paired, or k-group omnibus "
+            "and post-hoc hypothesis tests without normality-gate auto-switching. Preserves "
+            "evaluable/missing sample sizes, effect sizes, CIs, and both raw and adjusted "
+            "p-values; emits stats.json to stdout and optionally writes --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats compare cohort.tsv --value tumor_volume_mm3 --group arm --method welch_t --out stats_welch.json\n"
+            "  scifig stats compare dose_groups.tsv --value cytokine_pg_ml --group dose --method anova --posthoc dunnett --control Vehicle --out stats_dunnett.json\n"
+            "  scifig stats compare longitudinal.tsv --value score --group timepoint --subject patient_id --method paired_t --out stats_paired.json\n"
+            "  scifig stats compare cohort.tsv --value intensity --group arm --method kruskal --posthoc dunn --correction holm --out stats_dunn.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p_cmp.add_argument("input", help="input CSV or TSV table")
     p_cmp.add_argument("--value", required=True, help="numeric response column")
     p_cmp.add_argument("--group", required=True, help="group/condition column")
@@ -1424,49 +1474,74 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
             "kruskal",
             "friedman",
         ],
+        help="explicit hypothesis test method (2-group, paired, or omnibus)",
     )
     p_cmp.add_argument("--subject", help="subject/block ID column for paired or Friedman tests")
     p_cmp.add_argument(
         "--posthoc",
         default="none",
         choices=["none", "tukey", "dunnett", "dunn", "paired_t", "wilcoxon"],
+        help="post-hoc pairwise procedure for omnibus tests (default: none)",
     )
     p_cmp.add_argument("--control", help="explicit control group name (required for Dunnett)")
     p_cmp.add_argument(
         "--correction",
         default="holm",
         choices=["none", "holm", "bonferroni", "fdr_bh"],
+        help="multiple-testing p-value adjustment for post-hoc comparisons (default: holm)",
     )
     p_cmp.add_argument(
-        "--alternative", default="two-sided", choices=["two-sided", "less", "greater"]
+        "--alternative",
+        default="two-sided",
+        choices=["two-sided", "less", "greater"],
+        help="alternative hypothesis direction for supported tests (default: two-sided)",
     )
-    p_cmp.add_argument("--alpha", type=float, default=0.05)
-    p_cmp.add_argument("--ci-level", type=float, default=0.95)
-    p_cmp.add_argument("--effect-size")
+    p_cmp.add_argument("--alpha", type=float, default=0.05, help="significance threshold alpha recorded in output comparisons (default: 0.05)")
+    p_cmp.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level between 0 and 1 (default: 0.95)")
+    p_cmp.add_argument("--effect-size", help="primary 2-group effect size metric: mean_difference, hedges_g, cohens_d, rank_biserial, or hodges_lehmann")
     p_cmp.add_argument("--groups", nargs="+", help="explicit group order/subset")
-    p_cmp.add_argument("--seed", type=int, default=0)
-    p_cmp.add_argument("--delimiter")
-    p_cmp.add_argument("--analysis-id")
+    p_cmp.add_argument("--seed", type=int, default=0, help="random seed for deterministic resampling post-hoc steps (default: 0)")
+    p_cmp.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
+    p_cmp.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_cmp.add_argument(
         "--domain-context",
         default="experimental",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: experimental)",
     )
-    p_cmp.add_argument("--experimental-unit")
-    p_cmp.add_argument("--out")
+    p_cmp.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., mouse, patient)")
+    p_cmp.add_argument("--out", help="write validated stats.json to path")
     p_cmp.set_defaults(func=_cmd_compare)
 
     # 3. categorical
-    p_cat = stats_sub.add_parser("categorical", help="Fisher's exact, Chi-square, and McNemar tests")
+    p_cat = stats_sub.add_parser(
+        "categorical",
+        help="Fisher's exact, Chi-square, and McNemar tests",
+        description=(
+            "Reads a CSV or TSV table of individual observations or pre-aggregated --count rows "
+            "and runs Fisher's exact test, Pearson's Chi-square test, or paired McNemar's test. "
+            "Accounts for missing category tokens and emits stats.json to stdout and optional --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats categorical trial_arm.csv --method fisher --row arm --col objective_response --out stats_fisher.json\n"
+            "  scifig stats categorical mutation_grade.tsv --method chi2 --row genotype --col grade --count n_patients --out stats_chi2.json\n"
+            "  scifig stats categorical paired_biopsy.csv --method mcnemar --before baseline_ihc --after post_tx_ihc --exact --out stats_mcnemar.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p_cat.add_argument("input", help="input CSV or TSV table")
-    p_cat.add_argument("--method", required=True, choices=["fisher", "chi2", "mcnemar"])
+    p_cat.add_argument("--method", required=True, choices=["fisher", "chi2", "mcnemar"], help="categorical hypothesis test method")
     p_cat.add_argument("--row", help="row category column")
     p_cat.add_argument("--col", help="column category column")
     p_cat.add_argument("--before", help="paired before-state column (for McNemar)")
     p_cat.add_argument("--after", help="paired after-state column (for McNemar)")
     p_cat.add_argument("--count", help="optional pre-aggregated count column")
     p_cat.add_argument(
-        "--alternative", default="two-sided", choices=["two-sided", "less", "greater"]
+        "--alternative",
+        default="two-sided",
+        choices=["two-sided", "less", "greater"],
+        help="alternative hypothesis direction for 2x2 Fisher exact test (default: two-sided)",
     )
     p_cat.add_argument("--exact", action="store_true", help="use exact binomial McNemar test")
     p_cat.add_argument(
@@ -1474,42 +1549,74 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
         action="store_true",
         help="disable Yates/continuity correction for chi2 or asymptotic McNemar",
     )
-    p_cat.add_argument("--ci-level", type=float, default=0.95)
-    p_cat.add_argument("--delimiter")
-    p_cat.add_argument("--analysis-id")
+    p_cat.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level for odds ratio estimates (default: 0.95)")
+    p_cat.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
+    p_cat.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_cat.add_argument(
         "--domain-context",
         default="experimental",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: experimental)",
     )
-    p_cat.add_argument("--experimental-unit")
-    p_cat.add_argument("--out")
+    p_cat.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., patient, sample)")
+    p_cat.add_argument("--out", help="write validated stats.json to path")
     p_cat.set_defaults(func=_cmd_categorical)
 
     # 4. correlate
-    p_corr = stats_sub.add_parser("correlate", help="Pearson or Spearman correlation with CI")
+    p_corr = stats_sub.add_parser(
+        "correlate",
+        help="Pearson or Spearman correlation with CI",
+        description=(
+            "Reads a CSV or TSV table and computes Pearson product-moment or Spearman rank "
+            "correlation between numeric columns --x and --y with Fisher-z confidence intervals "
+            "and listwise missing-value accounting. Emits stats.json to stdout and optional --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats correlate rna_panel.tsv --x tp53_tpm --y mdm2_tpm --method pearson --out stats_pearson.json\n"
+            "  scifig stats correlate biomarker_scores.csv --x serum_biomarker --y pathology_score --method spearman --out stats_spearman.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p_corr.add_argument("input", help="input CSV or TSV table")
     p_corr.add_argument("--x", required=True, help="x numeric column")
     p_corr.add_argument("--y", required=True, help="y numeric column")
-    p_corr.add_argument("--method", default="pearson", choices=["pearson", "spearman"])
+    p_corr.add_argument("--method", default="pearson", choices=["pearson", "spearman"], help="correlation method (default: pearson)")
     p_corr.add_argument(
-        "--alternative", default="two-sided", choices=["two-sided", "less", "greater"]
+        "--alternative",
+        default="two-sided",
+        choices=["two-sided", "less", "greater"],
+        help="alternative hypothesis direction (default: two-sided)",
     )
-    p_corr.add_argument("--ci-level", type=float, default=0.95)
-    p_corr.add_argument("--delimiter")
-    p_corr.add_argument("--analysis-id")
+    p_corr.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level between 0 and 1 (default: 0.95)")
+    p_corr.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
+    p_corr.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_corr.add_argument(
         "--domain-context",
         default="experimental",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: experimental)",
     )
-    p_corr.add_argument("--experimental-unit")
-    p_corr.add_argument("--out")
+    p_corr.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., patient, sample)")
+    p_corr.add_argument("--out", help="write validated stats.json to path")
     p_corr.set_defaults(func=_cmd_correlate)
 
     # 5. regress
     p_reg = stats_sub.add_parser(
-        "regress", help="OLS linear or logistic regression (LMM/GLMM via external stats.json)"
+        "regress",
+        help="OLS linear or logistic regression (LMM/GLMM via external stats.json)",
+        description=(
+            "Reads a CSV or TSV table and fits OLS linear regression or binary logistic "
+            "regression with coefficient estimates, confidence intervals, and diagnostics. "
+            "Mixed-effects models (lmm, glmm, mixed, lmer, glmer, mixedlm) are intentionally "
+            "not wrapped internally and return actionable R/stats.json import instructions."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats regress clinical.tsv --model linear --y fev1_pct --x age bmi --cov-type HC3 --out stats_ols.json\n"
+            "  scifig stats regress clinical.tsv --model logistic --y remission --x biomarker_z age --out stats_logit.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_reg.add_argument("input", help="input CSV or TSV table")
     p_reg.add_argument(
@@ -1521,59 +1628,97 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
     p_reg.add_argument(
         "--x", required=True, nargs="+", help="predictor column(s) (space- or comma-separated)"
     )
-    p_reg.add_argument("--no-intercept", action="store_true")
+    p_reg.add_argument("--no-intercept", action="store_true", help="omit the intercept term from the regression design matrix")
     p_reg.add_argument(
-        "--cov-type", default="nonrobust", choices=["nonrobust", "HC0", "HC1", "HC2", "HC3"]
+        "--cov-type",
+        default="nonrobust",
+        choices=["nonrobust", "HC0", "HC1", "HC2", "HC3"],
+        help="covariance estimator for OLS standard errors (default: nonrobust)",
     )
-    p_reg.add_argument("--maxiter", type=int, default=100)
-    p_reg.add_argument("--ci-level", type=float, default=0.95)
-    p_reg.add_argument("--n-curve-points", type=int, default=50)
-    p_reg.add_argument("--delimiter")
-    p_reg.add_argument("--analysis-id")
+    p_reg.add_argument("--maxiter", type=int, default=100, help="maximum optimizer iterations for logistic regression (default: 100)")
+    p_reg.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level between 0 and 1 (default: 0.95)")
+    p_reg.add_argument("--n-curve-points", type=int, default=50, help="number of fitted curve grid points for single-predictor models (default: 50)")
+    p_reg.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
+    p_reg.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_reg.add_argument(
         "--domain-context",
         default="experimental",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: experimental)",
     )
-    p_reg.add_argument("--experimental-unit")
-    p_reg.add_argument("--out")
+    p_reg.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., patient, mouse)")
+    p_reg.add_argument("--out", help="write validated stats.json to path")
     p_reg.set_defaults(func=_cmd_regress)
 
     # 6. dose-response
     p_dr = stats_sub.add_parser(
-        "dose-response", help="4PL/3PL Hill curve fitting and IC50/EC50 estimation"
+        "dose-response",
+        help="4PL/3PL Hill curve fitting and IC50/EC50 estimation",
+        description=(
+            "Reads a CSV or TSV pharmacology assay table and fits 4PL or 3PL Hill curves on "
+            "log10(dose), handling vehicle controls (dose == 0) explicitly and estimating "
+            "IC50/EC50, pIC50, Hill slope, and 95% CIs without fabricating estimates on flat "
+            "or non-convergent curves. Emits stats.json to stdout and optionally writes --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats dose-response cell_viability.tsv --dose conc_uM --response viability_pct --dose-unit uM --out stats_ic50.json\n"
+            "  scifig stats dose-response screen.tsv --dose conc_nM --response inhibition_pct --group compound --model 4pl --dose-unit nM --strict-convergence --out stats_screen.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_dr.add_argument("input", help="input CSV or TSV table")
     p_dr.add_argument("--dose", required=True, help="dose/concentration column")
     p_dr.add_argument("--response", required=True, help="response column")
     p_dr.add_argument("--group", help="optional compound/group column")
-    p_dr.add_argument("--model", default="4pl", choices=["4pl", "3pl"])
+    p_dr.add_argument("--model", default="4pl", choices=["4pl", "3pl"], help="Hill equation parameterization: 4pl (free slope) or 3pl (slope fixed to 1.0) (default: 4pl)")
     p_dr.add_argument(
-        "--response-type", default="auto", choices=["auto", "inhibition", "activation"]
+        "--response-type",
+        default="auto",
+        choices=["auto", "inhibition", "activation"],
+        help="expected monotonic curve direction with increasing dose (default: auto)",
     )
     p_dr.add_argument(
-        "--vehicle-handling", default="offset", choices=["offset", "exclude", "error"]
+        "--vehicle-handling",
+        default="offset",
+        choices=["offset", "exclude", "error"],
+        help="how to handle dose == 0 vehicle observations (default: offset)",
     )
-    p_dr.add_argument("--vehicle-offset-decades", type=float, default=2.0)
+    p_dr.add_argument("--vehicle-offset-decades", type=float, default=2.0, help="log10 decades below lowest positive dose when --vehicle-handling=offset (default: 2.0)")
     p_dr.add_argument("--dose-unit", help="optional concentration unit (e.g., uM, nM, M)")
-    p_dr.add_argument("--ci-level", type=float, default=0.95)
-    p_dr.add_argument("--n-curve-points", type=int, default=100)
-    p_dr.add_argument("--maxfev", type=int, default=10000)
-    p_dr.add_argument("--strict-convergence", action="store_true")
-    p_dr.add_argument("--delimiter")
-    p_dr.add_argument("--analysis-id")
+    p_dr.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level between 0 and 1 (default: 0.95)")
+    p_dr.add_argument("--n-curve-points", type=int, default=100, help="number of grid points for the fitted Hill curve (default: 100)")
+    p_dr.add_argument("--maxfev", type=int, default=10000, help="maximum nonlinear least-squares function evaluations (default: 10000)")
+    p_dr.add_argument("--strict-convergence", action="store_true", help="exit with code 2 if curve fitting fails to converge or IC50/EC50 is unidentifiable")
+    p_dr.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
+    p_dr.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_dr.add_argument(
         "--domain-context",
         default="experimental",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: experimental)",
     )
-    p_dr.add_argument("--experimental-unit")
-    p_dr.add_argument("--out")
+    p_dr.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., replicate_well, plate)")
+    p_dr.add_argument("--out", help="write validated stats.json to path")
     p_dr.set_defaults(func=_cmd_dose_response)
 
     # 7. survival (Milestone M2)
     p_surv = stats_sub.add_parser(
-        "survival", help="Kaplan-Meier, log-rank test, and Cox proportional hazards (lifelines)"
+        "survival",
+        help="Kaplan-Meier, log-rank test, and Cox proportional hazards (lifelines)",
+        description=(
+            "Reads a CSV or TSV time-to-event cohort table and computes Kaplan-Meier survival "
+            "curves (Greenwood/log-log CIs, median survival, risk counts), k-group log-rank "
+            "tests, or Cox proportional hazards regression via lifelines. Preserves mandatory "
+            "explicit p-values for survival/oncology reporting and writes stats.json to stdout "
+            "and optional --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats survival trial_os.tsv --duration os_months --event death --group arm --method km_logrank --out stats_km.json\n"
+            "  scifig stats survival trial_os.tsv --duration os_months --event death --covariates arm_binary age stage --method cox_ph --out stats_cox.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_surv.add_argument("input", help="input CSV or TSV table")
     p_surv.add_argument("--duration", required=True, help="survival duration/time column")
@@ -1588,35 +1733,52 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
         "--method",
         default="km_logrank",
         choices=["km", "kaplan_meier", "km_logrank", "logrank", "cox", "cox_ph"],
+        help="survival analysis method (default: km_logrank)",
     )
     p_surv.add_argument(
         "--weights",
         choices=["wilcoxon", "tarone-ware", "peto", "fleming-harrington"],
         help="optional log-rank weighting",
     )
-    p_surv.add_argument("--penalizer", type=float, default=0.0)
-    p_surv.add_argument("--ci-level", type=float, default=0.95)
-    p_surv.add_argument("--alpha", type=float, default=0.05)
-    p_surv.add_argument("--delimiter")
-    p_surv.add_argument("--analysis-id")
+    p_surv.add_argument("--penalizer", type=float, default=0.0, help="L2 ridge penalizer for Cox PH regression (default: 0.0)")
+    p_surv.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level between 0 and 1 (default: 0.95)")
+    p_surv.add_argument("--alpha", type=float, default=0.05, help="significance threshold alpha recorded in test outputs (default: 0.05)")
+    p_surv.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
+    p_surv.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_surv.add_argument(
         "--domain-context",
         default="survival",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: survival)",
     )
-    p_surv.add_argument("--experimental-unit")
-    p_surv.add_argument("--out")
+    p_surv.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., patient)")
+    p_surv.add_argument("--out", help="write validated stats.json to path")
     p_surv.set_defaults(func=_cmd_survival)
 
     # 8. agreement (Milestone M2)
     p_agr = stats_sub.add_parser(
-        "agreement", help="Bland-Altman, Cohen's Kappa, and explicit Shrout & Fleiss ICC"
+        "agreement",
+        help="Bland-Altman, Cohen's Kappa, and explicit Shrout & Fleiss ICC",
+        description=(
+            "Reads a CSV or TSV method-comparison or inter-rater table and computes "
+            "Bland-Altman bias and +/-1.96 SD limits of agreement, Cohen's Kappa, or "
+            "explicit Shrout & Fleiss (1979) intraclass correlation coefficients (ICC). "
+            "Emits stats.json to stdout and optionally writes --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats agreement assay_qc.tsv --method bland_altman --col1 lab_ref --col2 point_of_care --out stats_ba.json\n"
+            "  scifig stats agreement pathology_grades.tsv --method cohen_kappa --col1 rater_a --col2 rater_b --weighting quadratic --out stats_kappa.json\n"
+            "  scifig stats agreement multi_rater.tsv --method icc --icc-model \"ICC(2,1)\" --cols r1 r2 r3 r4 --out stats_icc.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_agr.add_argument("input", help="input CSV or TSV table")
     p_agr.add_argument(
         "--method",
         required=True,
         choices=["bland_altman", "cohen_kappa", "kappa", "icc"],
+        help="agreement or inter-rater reliability method",
     )
     p_agr.add_argument("--col1", help="first measurement/rater column (Bland-Altman, Kappa)")
     p_agr.add_argument("--col2", help="second measurement/rater column (Bland-Altman, Kappa)")
@@ -1636,21 +1798,35 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
         "--icc-model",
         help="explicit Shrout & Fleiss (1979) model: ICC(1,1), ICC(2,1), ICC(3,1), ICC(1,k), ICC(2,k), ICC(3,k)",
     )
-    p_agr.add_argument("--ci-level", type=float, default=0.95)
-    p_agr.add_argument("--delimiter")
-    p_agr.add_argument("--analysis-id")
+    p_agr.add_argument("--ci-level", type=float, default=0.95, help="confidence interval level between 0 and 1 (default: 0.95)")
+    p_agr.add_argument("--delimiter", help="explicit field delimiter (auto-detected by default)")
+    p_agr.add_argument("--analysis-id", help="custom analysis_id identifier recorded in stats.json")
     p_agr.add_argument(
         "--domain-context",
         default="clinical",
         choices=["experimental", "clinical", "survival", "oncology", "genomics"],
+        help="scientific reporting context (default: clinical)",
     )
-    p_agr.add_argument("--experimental-unit")
-    p_agr.add_argument("--out")
+    p_agr.add_argument("--experimental-unit", help="experimental unit label recorded in design metadata (e.g., patient, slide)")
+    p_agr.add_argument("--out", help="write validated stats.json to path")
     p_agr.set_defaults(func=_cmd_agreement)
 
     # 9. validate
     p_val = stats_sub.add_parser(
-        "validate", help="validate or import external (e.g. R lme4/DESeq2) stats.json"
+        "validate",
+        help="validate or import external (e.g. R lme4/DESeq2) stats.json",
+        description=(
+            "Reads a stats.json or YAML statistical result without importing SciPy, statsmodels, "
+            "or lifelines, validates it against schemas/stats-result.schema.json, optionally "
+            "normalizes provenance for external R/Python outputs (--import-external), prints "
+            "validation summary JSON to stdout, and optionally writes --out."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats validate results/stats.json\n"
+            "  scifig stats validate r_lmm_summary.json --import-external --source-file cohort.tsv --external-script scripts/fit_lmm.R --out .scifig/figures/fig1/stats.json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_val.add_argument("stats_file", help="path to stats.json or YAML file")
     p_val.add_argument(
@@ -1658,19 +1834,30 @@ def register_stats_subparsers(subparsers: argparse._SubParsersAction[Any]) -> No
         action="store_true",
         help="normalize provenance and import external R/Python statistical results",
     )
-    p_val.add_argument("--source-file")
-    p_val.add_argument("--external-script")
-    p_val.add_argument("--notes")
-    p_val.add_argument("--analysis-id")
-    p_val.add_argument("--out")
+    p_val.add_argument("--source-file", help="optional path to primary input data table for SHA-256 provenance")
+    p_val.add_argument("--external-script", help="optional path to external R or Python script that generated the result")
+    p_val.add_argument("--notes", help="optional free-text provenance or model notes to attach")
+    p_val.add_argument("--analysis-id", help="optional analysis_id override when importing external results")
+    p_val.add_argument("--out", help="write validated or normalized stats.json to path")
     p_val.set_defaults(func=_cmd_validate)
 
     # 10. list-methods
     p_list = stats_sub.add_parser(
         "list-methods",
         help="emit machine-readable catalog of statistical methods, policies, and CLI flags",
+        description=(
+            "Emits a machine-readable JSON catalog of supported statistical methods, optional "
+            "extras, required/optional flags, p-value formatting conventions, and external "
+            "mixed-model import rules without loading SciPy, statsmodels, or lifelines."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig stats list-methods\n"
+            "  scifig stats list-methods --category survival --status available"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p_list.add_argument("--category", help="filter methods by category")
+    p_list.add_argument("--category", help="filter methods by category (e.g., comparison, survival, pharmacology)")
     p_list.add_argument(
         "--status",
         choices=["available", "external_import_only"],

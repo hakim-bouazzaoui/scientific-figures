@@ -338,6 +338,10 @@ def _fit_single_dose_response(
         warns.append(
             f"Low goodness-of-fit (R^2 = {r2:.3f} < 0.3); interpret IC50/EC50 estimate with caution."
         )
+    if abs(top_hat - bottom_hat) < 0.25 * max(abs(top_hat), abs(bottom_hat), 1.0):
+        warns.append(
+            "Shallow response span (< 25% of maximum response); relative XC50 may not reflect 50% absolute biological effect."
+        )
 
     def _param_ci(est: float, se: float | None) -> tuple[float | None, float | None]:
         if se is None or t_crit is None:

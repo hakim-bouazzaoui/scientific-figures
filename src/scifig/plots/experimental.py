@@ -2196,24 +2196,40 @@ def make_dose_response(
         if ic50_val is None and isinstance(model, Mapping):
             ic50_val = model.get("ec50")
             is_ec50 = ic50_val is not None
-        if show_ic50 and isinstance(ic50_val, (int, float)) and math.isfinite(float(ic50_val)) and float(ic50_val) > 0:
+        top_v = model.get("top")
+        bot_v = model.get("bottom")
+        converged_ok = model.get("converged") is not False if isinstance(model, Mapping) else True
+        span_ok = True
+        if isinstance(top_v, (int, float)) and isinstance(bot_v, (int, float)):
+            span_ok = abs(float(top_v) - float(bot_v)) >= 0.25 * max(abs(float(top_v)), abs(float(bot_v)), 1.0)
+        if (
+            show_ic50
+            and converged_ok
+            and span_ok
+            and isinstance(ic50_val, (int, float))
+            and math.isfinite(float(ic50_val))
+            and float(ic50_val) > 0
+        ):
             ic50_f = float(ic50_val)
             x_ic50 = ic50_f
-            top_v = model.get("top")
-            bot_v = model.get("bottom")
             y_mid = (
                 0.5 * (float(top_v) + float(bot_v))
                 if isinstance(top_v, (int, float)) and isinstance(bot_v, (int, float))
                 else float(np.median(centers))
             )
-            ax.axvline(x_ic50, color=col, linestyle=":", linewidth=1.1, alpha=0.8, zorder=2)
+            y_drop_base = min(
+                min(centers),
+                float(bot_v) if isinstance(bot_v, (int, float)) else min(centers),
+            )
+            y_drop_floor = min(0.0, y_drop_base) if y_drop_base < 0 else 0.0
+            ax.plot([x_ic50, x_ic50], [y_drop_floor, y_mid], color=col, linestyle=":", linewidth=1.1, alpha=0.8, zorder=2)
             ax.scatter([x_ic50], [y_mid], marker="D", s=42.0, color=col, edgecolors="black", linewidths=0.7, zorder=6)
             metric_tag = "EC50" if is_ec50 else "IC50"
             ic50_lbl = f"{metric_tag} = {ic50_f:.3g}"
             ic50_lo = model.get("ic50_ci_lower") or model.get("ec50_ci_lower")
             ic50_hi = model.get("ic50_ci_upper") or model.get("ec50_ci_upper")
             if isinstance(ic50_lo, (int, float)) and isinstance(ic50_hi, (int, float)):
-                ic50_lbl += f" ({float(ic50_lo):.3g}–{float(ic50_hi):.3g})"
+                ic50_lbl += f" ({float(ic50_lo):.3g}-{float(ic50_hi):.3g})"
             ax.annotate(
                 ic50_lbl,
                 xy=(x_ic50, y_mid),
@@ -2221,6 +2237,8 @@ def make_dose_response(
                 textcoords="offset points",
                 fontsize=8.5,
                 color=col,
+                bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="none", alpha=0.85),
+                zorder=7,
             )
             ic50_annotations[g_name] = {
                 "ic50": ic50_f,

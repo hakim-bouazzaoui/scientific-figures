@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import inspect
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 
 from .export import finalize_figure
+from .palette import load_paper_palette
 from .plots import (
     make_bar_with_points,
     make_bland_altman,
@@ -42,8 +46,17 @@ from .style import PALETTE, apply_publication_style
 
 
 def _read_rows(path: str | Path, delimiter: str = "\t") -> list[dict[str, str]]:
-    with Path(path).open("r", encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle, delimiter=delimiter))
+    table_path = Path(path)
+    resolved_delimiter = delimiter
+    if delimiter == "\t" and str(table_path).lower().endswith(".csv"):
+        with table_path.open("r", encoding="utf-8-sig", newline="") as probe:
+            for line in probe:
+                if line.strip():
+                    if "\t" not in line and "," in line:
+                        resolved_delimiter = ","
+                    break
+    with table_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter=resolved_delimiter))
     if not rows:
         raise ValueError("template input table is empty")
     return rows
@@ -52,7 +65,10 @@ def _read_rows(path: str | Path, delimiter: str = "\t") -> list[dict[str, str]]:
 def _require(rows: list[dict[str, str]], columns: list[str]) -> None:
     missing = [col for col in columns if col not in rows[0]]
     if missing:
-        raise ValueError("missing required column(s): " + ", ".join(missing))
+        raise ValueError(
+            f"missing required column(s): {', '.join(missing)} "
+            f"(found columns: {list(rows[0].keys())}; map columns via --col {missing[0]}=<column_name>)"
+        )
 
 
 def _binary(value: str) -> int:
@@ -64,11 +80,20 @@ def _binary(value: str) -> int:
     raise ValueError(f"cannot interpret binary value: {value!r}")
 
 
-def _save(fig, output: str | Path, dpi: int) -> list[str]:
+def _save(
+    fig,
+    output: str | Path,
+    dpi: int,
+    *,
+    formats: Sequence[str] | None = None,
+) -> list[str]:
     # Keep labels and legends inside the declared physical canvas without
     # changing its dimensions (unlike bbox_inches="tight").
     fig.tight_layout(pad=1.2)
-    return [str(path) for path in finalize_figure(fig, output, dpi=dpi, close=True)]
+    return [
+        str(path)
+        for path in finalize_figure(fig, output, formats=formats, dpi=dpi, close=True)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -578,6 +603,92 @@ _RENDERERS = {
 }
 
 
+_GROUP_D_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "volcano",
+        "ma-plot",
+        "manhattan",
+        "qq-plot",
+        "pca-variance",
+        "mutational-spectrum",
+        "enrichment-dotplot",
+    }
+)
+
+_STATS_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "distribution-box",
+        "distribution-violin",
+        "paired-change",
+        "column-scatter",
+        "summary-errorbar",
+        "bar-points",
+        "grouped-scatter",
+        "superplot",
+        "dose-response",
+        "kaplan-meier",
+        "bland-altman",
+        "proportions-ci",
+    }
+)
+
+_BRACKET_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "distribution-box",
+        "distribution-violin",
+        "paired-change",
+        "column-scatter",
+        "summary-errorbar",
+        "bar-points",
+        "grouped-scatter",
+        "superplot",
+    }
+)
+
+_ERROR_BAR_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "column-scatter",
+        "summary-errorbar",
+        "bar-points",
+        "paired-change",
+        "grouped-scatter",
+        "superplot",
+        "xy-kinetics",
+        "dose-response",
+    }
+)
+
+_MAPPING_COLOR_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "kaplan-meier",
+        "waterfall",
+        "swimmer",
+        "spider-trajectory",
+        "proportions-ci",
+    }
+)
+
+_SEQUENCE_COLOR_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "distribution-box",
+        "distribution-violin",
+        "paired-change",
+        "column-scatter",
+        "summary-errorbar",
+        "bar-points",
+        "grouped-scatter",
+        "estimation-plot",
+        "xy-kinetics",
+        "dose-response",
+        "forest-simple",
+        "manhattan",
+        "pca-variance",
+    }
+)
+
+_SBS96_CLASSES: frozenset[str] = frozenset({"C>A", "C>G", "C>T", "T>A", "T>C", "T>G"})
+
+
 def _apply_style(domain_profile: str | None) -> None:
     if domain_profile is None:
         apply_publication_style()
@@ -593,6 +704,136 @@ def _apply_style(domain_profile: str | None) -> None:
         apply_publication_style()
 
 
+def _observed_row_tokens(
+    template_id: str,
+    rows: list[dict[str, str]],
+    kwargs: Mapping[str, Any],
+) -> list[str]:
+    if template_id == "superplot":
+        if kwargs.get("replicate_order"):
+            return [str(v) for v in kwargs["replicate_order"]]
+        candidates = ("replicate", "bio_rep", "biological_replicate", "rep", "experiment", "donor", "batch")
+    elif template_id == "grouped-scatter":
+        if kwargs.get("subgroup_order"):
+            return [str(v) for v in kwargs["subgroup_order"]]
+        candidates = ("subgroup", "hue", "treatment", "subcondition", "arm", "series")
+    else:
+        if kwargs.get("group_order"):
+            return [str(v) for v in kwargs["group_order"]]
+        if template_id == "waterfall":
+            candidates = ("response", "group", "arm", "subgroup")
+        else:
+            candidates = ("group", "arm", "cohort", "condition", "treatment", "series", "cluster", "category")
+    first = rows[0]
+    for col in candidates:
+        if col in first and any(str(row.get(col) or "").strip() for row in rows):
+            return list(
+                dict.fromkeys(
+                    str(row[col]).strip()
+                    for row in rows
+                    if str(row.get(col) or "").strip()
+                )
+            )
+    return []
+
+
+def _apply_semantic_palette(
+    template_id: str,
+    rows: list[dict[str, str]],
+    semantic: Mapping[str, str],
+    kwargs: dict[str, Any],
+) -> None:
+    sem_dict = {str(k): str(v) for k, v in semantic.items()}
+    sem_list = list(sem_dict.values())
+    if not sem_list:
+        return
+
+    observed = _observed_row_tokens(template_id, rows, kwargs)
+    any_match = any(tok in sem_dict for tok in observed)
+
+    if template_id == "superplot":
+        if "replicate_colors" not in kwargs and "colors" not in kwargs:
+            if any_match:
+                kwargs["replicate_colors"] = [
+                    sem_dict.get(tok, sem_list[idx % len(sem_list)])
+                    for idx, tok in enumerate(observed)
+                ]
+            else:
+                kwargs["replicate_colors"] = sem_list
+        return
+
+    if template_id in {"bland-altman", "qq-plot"}:
+        if "color" not in kwargs and "colors" not in kwargs:
+            kwargs["color"] = sem_list[0]
+        return
+
+    if template_id in {"volcano", "ma-plot"}:
+        if "colors" not in kwargs:
+            matched = {k: sem_dict[k] for k in ("up", "down", "ns") if k in sem_dict}
+            if matched:
+                kwargs["colors"] = matched
+        return
+
+    if template_id == "mutational-spectrum":
+        if "class_colors" not in kwargs:
+            matched = {k: sem_dict[k] for k in _SBS96_CLASSES if k in sem_dict}
+            if matched:
+                kwargs["class_colors"] = matched
+        return
+
+    if template_id in _MAPPING_COLOR_TEMPLATES:
+        if "colors" not in kwargs:
+            kwargs["colors"] = dict(sem_dict) if any_match else sem_list
+        return
+
+    if template_id in _SEQUENCE_COLOR_TEMPLATES:
+        if "colors" not in kwargs:
+            if any_match:
+                kwargs["colors"] = [
+                    sem_dict.get(tok, sem_list[idx % len(sem_list)])
+                    for idx, tok in enumerate(observed)
+                ]
+            else:
+                kwargs["colors"] = sem_list
+
+
+def _normalize_caller_colors(
+    template_id: str,
+    rows: list[dict[str, str]],
+    kwargs: dict[str, Any],
+) -> None:
+    if "colors" not in kwargs:
+        return
+    raw_colors = kwargs["colors"]
+    if template_id == "superplot":
+        kwargs.pop("colors", None)
+        if "replicate_colors" not in kwargs and raw_colors is not None:
+            kwargs["replicate_colors"] = (
+                list(raw_colors.values()) if isinstance(raw_colors, Mapping) else raw_colors
+            )
+    elif template_id in {"bland-altman", "qq-plot"}:
+        kwargs.pop("colors", None)
+        if "color" not in kwargs and raw_colors:
+            if isinstance(raw_colors, Mapping):
+                kwargs["color"] = str(next(iter(raw_colors.values())))
+            elif not isinstance(raw_colors, (str, bytes)):
+                kwargs["color"] = str(list(raw_colors)[0])
+            else:
+                kwargs["color"] = str(raw_colors)
+    elif template_id in {"enrichment-dotplot", "mutational-spectrum"}:
+        kwargs.pop("colors", None)
+    elif template_id in _SEQUENCE_COLOR_TEMPLATES and isinstance(raw_colors, Mapping):
+        observed = _observed_row_tokens(template_id, rows, kwargs)
+        fallback = list(raw_colors.values())
+        if observed and fallback:
+            kwargs["colors"] = [
+                str(raw_colors.get(tok, fallback[idx % len(fallback)]))
+                for idx, tok in enumerate(observed)
+            ]
+        elif fallback:
+            kwargs["colors"] = [str(v) for v in fallback]
+
+
 def render_template(
     template_id: str,
     data: str | Path,
@@ -606,35 +847,180 @@ def render_template(
         raise KeyError(f"no core Matplotlib renderer for template {template_id!r}")
     kwargs = dict(options or {})
     kwargs.pop("template_id", None)
-    kwargs.pop("delimiter", None)
-    kwargs.pop("palette_path", None)
+    opt_delimiter = kwargs.pop("delimiter", None)
+    palette_path = kwargs.pop("palette_path", None)
+    formats = kwargs.pop("formats", None)
+    title = kwargs.pop("title", None)
+    columns = kwargs.pop("columns", None)
+    col_map_alt = kwargs.pop("column_map", None)
+    if columns is None:
+        columns = col_map_alt
+    font_size = kwargs.pop("font_size", None)
+    axes_linewidth = kwargs.pop("axes_linewidth", None)
+    line_width = kwargs.pop("line_width", None)
     domain_profile = kwargs.pop("domain_profile", None)
     stats = kwargs.pop("stats", None)
     annotation_style = kwargs.pop("annotation_style", None)
     domain_context = kwargs.pop("domain_context", None)
+
+    for axis_key in ("xlabel", "ylabel"):
+        if axis_key in kwargs and kwargs[axis_key] is None:
+            kwargs.pop(axis_key)
+
     _apply_style(domain_profile)
-    rows = _read_rows(data, delimiter=delimiter)
-    renderer = _RENDERERS[template_id]
-    if stats is not None:
-        sig = inspect.signature(renderer)
-        if "stats" in sig.parameters or any(
-            param.kind is inspect.Parameter.VAR_KEYWORD
-            for param in sig.parameters.values()
-        ):
-            kwargs["stats"] = stats
-    if annotation_style is not None:
-        if template_id in {"kaplan-meier", "proportions-ci"}:
-            kwargs.setdefault("p_style", annotation_style)
+
+    effective_delimiter = delimiter
+    if delimiter == "\t" and opt_delimiter is not None:
+        raw_delim = str(opt_delimiter)
+        if raw_delim in {"\\t", "tab"}:
+            effective_delimiter = "\t"
+        elif raw_delim == "comma":
+            effective_delimiter = ","
         else:
+            effective_delimiter = raw_delim
+
+    rows = _read_rows(data, delimiter=effective_delimiter)
+
+    if columns is not None:
+        if not isinstance(columns, Mapping):
+            raise TypeError("columns must be a mapping of canonical_col -> source_col")
+        if columns:
+            available_cols = list(rows[0].keys())
+            missing_src = [
+                f"{canonical}={user_col!r}"
+                for canonical, user_col in columns.items()
+                if str(user_col) not in rows[0]
+            ]
+            if missing_src:
+                raise ValueError(
+                    f"mapped source column(s) not found in table: {', '.join(missing_src)} "
+                    f"(available columns: {available_cols})"
+                )
+            rows = [
+                {
+                    **row,
+                    **{str(canonical): row[str(user_col)] for canonical, user_col in columns.items()},
+                }
+                for row in rows
+            ]
+            if "ylabel" not in kwargs:
+                for key in ("value", "y", "response", "change"):
+                    if key in columns and columns[key]:
+                        kwargs["ylabel"] = str(columns[key])
+                        break
+            if "xlabel" not in kwargs:
+                for key in ("x", "dose", "duration", "time"):
+                    if key in columns and columns[key]:
+                        kwargs["xlabel"] = str(columns[key])
+                        break
+
+    if palette_path is not None and str(palette_path).strip():
+        pal_file = Path(str(palette_path))
+        if pal_file.is_file():
+            pal_payload = load_paper_palette(pal_file)
+            semantic = pal_payload.get("semantic") or {}
+            if semantic:
+                _apply_semantic_palette(template_id, rows, semantic, kwargs)
+
+    _normalize_caller_colors(template_id, rows, kwargs)
+
+    if template_id not in _ERROR_BAR_TEMPLATES:
+        kwargs.pop("error_bar", None)
+        kwargs.pop("error_type", None)
+    elif kwargs.get("error_bar") == "none":
+        kwargs.pop("error_bar", None)
+        if template_id in {"column-scatter", "grouped-scatter"} and "summary" not in kwargs:
+            kwargs["summary"] = None
+    elif template_id == "paired-change" and (
+        kwargs.get("error_bar") is not None
+        or kwargs.get("error_type") is not None
+        or kwargs.get("error") is not None
+    ):
+        kwargs.setdefault("show_summary", True)
+
+    ann_norm = str(annotation_style).strip().casefold() if annotation_style is not None else None
+    suppress_brackets = ann_norm == "none"
+
+    if stats is not None and stats != "" and template_id in _STATS_TEMPLATES:
+        if not (suppress_brackets and (template_id in _BRACKET_TEMPLATES or template_id == "proportions-ci")):
+            kwargs["stats"] = stats
+
+    if annotation_style is not None:
+        if ann_norm == "none":
+            if template_id == "kaplan-meier":
+                kwargs.setdefault("show_p", False)
+        elif template_id in {"kaplan-meier", "proportions-ci"}:
+            kwargs.setdefault("p_style", annotation_style)
+        elif template_id in _BRACKET_TEMPLATES:
             bkw = dict(kwargs.get("bracket_kwargs") or {})
             bkw.setdefault("style", annotation_style)
             kwargs["bracket_kwargs"] = bkw
+
     if domain_context is not None:
         if template_id in {"proportions-ci", "forest-simple"}:
             kwargs.setdefault("domain_context", domain_context)
-        elif template_id != "kaplan-meier":
+        elif template_id in _BRACKET_TEMPLATES and not suppress_brackets:
             bkw = dict(kwargs.get("bracket_kwargs") or {})
             bkw.setdefault("domain_context", domain_context)
             kwargs["bracket_kwargs"] = bkw
-    fig = renderer(rows, output, dpi, **kwargs)
-    return _save(fig, output, dpi)
+
+    post_title: str | None = None
+    if title is not None:
+        if template_id in _GROUP_D_TEMPLATES:
+            kwargs["title"] = str(title)
+        else:
+            post_title = str(title)
+
+    renderer = _RENDERERS[template_id]
+    sig = inspect.signature(renderer)
+    accepts_var_kw = any(
+        param.kind is inspect.Parameter.VAR_KEYWORD
+        for param in sig.parameters.values()
+    )
+    post_xlabel: str | None = None
+    post_ylabel: str | None = None
+    if not accepts_var_kw:
+        raw_xl = kwargs.pop("xlabel", None)
+        raw_yl = kwargs.pop("ylabel", None)
+        post_xlabel = str(raw_xl) if raw_xl is not None else None
+        post_ylabel = str(raw_yl) if raw_yl is not None else None
+        kwargs = {
+            k: v
+            for k, v in kwargs.items()
+            if k in sig.parameters and k not in {"rows", "output", "dpi"}
+        }
+    elif template_id == "forest-simple":
+        raw_yl = kwargs.pop("ylabel", None)
+        post_ylabel = str(raw_yl) if raw_yl is not None else None
+
+    rc_overrides: dict[str, Any] = {}
+    if font_size is not None:
+        fs = float(font_size)
+        rc_overrides["font.size"] = fs
+        if axes_linewidth is None and fs <= 13.0:
+            rc_overrides["axes.linewidth"] = 1.0
+        if line_width is None and fs <= 13.0:
+            rc_overrides["lines.linewidth"] = 1.6
+    if axes_linewidth is not None:
+        rc_overrides["axes.linewidth"] = float(axes_linewidth)
+    if line_width is not None:
+        rc_overrides["lines.linewidth"] = float(line_width)
+
+    ctx = mpl.rc_context(rc_overrides) if rc_overrides else contextlib.nullcontext()
+    with ctx:
+        fig = renderer(rows, output, dpi, **kwargs)
+        if getattr(fig, "axes", None):
+            if post_xlabel is not None:
+                fig.axes[0].set_xlabel(post_xlabel)
+            if post_ylabel is not None:
+                fig.axes[0].set_ylabel(post_ylabel)
+            if post_title is not None:
+                fig.axes[0].set_title(post_title)
+        save_params = inspect.signature(_save).parameters
+        supports_formats = "formats" in save_params or any(
+            param.kind is inspect.Parameter.VAR_KEYWORD
+            for param in save_params.values()
+        )
+        if formats is not None and supports_formats:
+            return _save(fig, output, dpi, formats=formats)
+        return _save(fig, output, dpi)
