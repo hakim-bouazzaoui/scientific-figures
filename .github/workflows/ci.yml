@@ -18,11 +18,58 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install core, QC, PowerPoint, and test dependencies
+      - name: Install core, QC, PowerPoint, and dev dependencies
         run: python -m pip install -e '.[dev,qc,pptx]'
+      - name: Verify canonical-to-package resource mirrors
+        run: python scripts/sync_resources.py --check
       - name: Compile Python sources
-        run: python -m compileall -q src tests
-      - name: Run tests
-        run: pytest -q
+        run: python -m compileall -q src tests examples
+      - name: Lint Python sources with ruff
+        run: ruff check --select F,E9 src tests e2e_tests examples
+      - name: Run unit test suite
+        run: pytest -q --strict-markers tests/
       - name: Build wheel
         run: python -m build --wheel
+
+  python-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install core, QC, PowerPoint, stats, and survival dependencies
+        run: python -m pip install -e '.[dev,qc,pptx,stats,survival]'
+      - name: Run Python end-to-end verification suite
+        run: >-
+          pytest -q --strict-markers e2e_tests/
+          -m "not requires_r and not requires_nf_metro and not requires_fignimble"
+
+  r-and-vector-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install R runtime, core CRAN packages, Cairo, and Liberation fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            r-base \
+            r-cran-ggplot2 \
+            r-cran-svglite \
+            r-cran-patchwork \
+            r-cran-ggalluvial \
+            r-cran-ragg \
+            r-cran-jsonlite \
+            r-cran-systemfonts \
+            libcairo2-dev \
+            fonts-liberation
+      - name: Install Python QC, stats, vector compose, and nf-metro dependencies
+        run: python -m pip install -e '.[dev,qc,stats,compose,metro]'
+      - name: Run R, nf-metro, and pure-vector SVG parity tests
+        run: >-
+          pytest -q --strict-markers
+          -m "requires_r or requires_nf_metro or requires_svg_render"
+          tests/ e2e_tests/

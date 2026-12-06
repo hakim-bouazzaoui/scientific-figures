@@ -1,5 +1,6 @@
 """Core utilities for scientific-figures."""
 
+from .compose import CompositeCanvas
 from .contract import (
     canonical_contract_sha256,
     load_contract,
@@ -9,6 +10,7 @@ from .contract import (
 from .derivatives import derive_medium, derive_powerpoint_bundle
 from .export import finalize_figure
 from .figure_set import audit_figure_set, build_figure_set, load_figure_set
+from .journal import JournalSpec
 from .layout import (
     add_panel_label,
     audit_alignment_manifest,
@@ -22,6 +24,7 @@ from .manifest import (
     write_manifest,
 )
 from .palette import (
+    PaperPalette,
     audit_palette_contracts,
     canonical_palette_sha256,
     freeze_paper_palette,
@@ -64,11 +67,14 @@ from .plots import (
     subdivide_axes,
 )
 from .qc import (
+    audit_against_journal_profile,
     audit_color_set,
+    audit_format_parity,
     audit_outputs,
     audit_pdf,
     audit_raster,
     audit_statistics_contract,
+    audit_svg,
 )
 from .registry import candidate_renderers, get_renderer, route_renderer
 from .resource_loader import load_domain_profile
@@ -89,23 +95,31 @@ from .style import (
     resolve_domain_rc,
 )
 from .text_artifacts import build_text_artifacts
+from .tokens import StyleTokens, resolve_style_tokens
 
 __all__ = [
     "PALETTE",
+    "CompositeCanvas",
     "FigureStyle",
+    "JournalSpec",
+    "PaperPalette",
     "StatsValidationError",
+    "StyleTokens",
     "add_panel_label",
     "add_stat_brackets",
     "apply_publication_style",
+    "audit_against_journal_profile",
     "audit_alignment_manifest",
     "audit_color_set",
     "audit_figure_manifest",
     "audit_figure_set",
+    "audit_format_parity",
     "audit_outputs",
     "audit_palette_contracts",
     "audit_pdf",
     "audit_raster",
     "audit_statistics_contract",
+    "audit_svg",
     "build_figure_manifest",
     "build_figure_set",
     "build_text_artifacts",
@@ -161,6 +175,7 @@ __all__ = [
     "new_contract",
     "panel_bbox_points",
     "resolve_domain_rc",
+    "resolve_style_tokens",
     "route_renderer",
     "subdivide_axes",
     "validate_contract",

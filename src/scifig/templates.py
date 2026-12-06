@@ -8,6 +8,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .contract import new_contract, save_contract, validate_contract
 from .palette import (
     bind_palette_to_contract,
@@ -26,6 +28,8 @@ _BIOMEDICAL_CATEGORIES: frozenset[str] = frozenset(
         "genomics",
         "genetics",
         "omics",
+        "single-cell",
+        "phylogenetics",
         "distribution",
     }
 )
@@ -360,6 +364,143 @@ _TEMPLATE_SPECIFIC_OPTIONS: dict[str, dict[str, str]] = {
         "palette_path": "Path to paper-palette.yaml/.json.",
         "style_overrides": "Explicit Matplotlib rcParam / Style overrides.",
     },
+    "consort-flow": {
+        "steps": "Declarative list of {kind: box|side_box|split|combine, text|texts} steps.",
+        "orders": "Column-to-label mapping when building from tabular cohort data.",
+        "side_box": "List of exclusion column names for side boxes.",
+        "allocation": "Column name encoding randomized allocation arms.",
+        "font_pt": "Consort box text size in pt (default: 7.0).",
+        "pad_u": "Padding units around box text (default: 1.8).",
+        "stroke_linejoin": "SVG polyline join style (default: 'miter').",
+    },
+    "alluvial-flow": {
+        "axes": "Ordered list of >=2 stage column names (required).",
+        "weight": "Count/mass column name (default: 'n').",
+        "fill": "Column controlling alluvium ribbon color.",
+        "expected_total": "Optional exact expected cohort total enforced via stopifnot().",
+        "alpha": "Ribbon transparency (default: 0.78).",
+    },
+    "lollipop-dumbbell": {
+        "columns": "Mapping for category, value, and optional value2 columns.",
+        "xlabel": "Custom x-axis label.",
+        "ylabel": "Custom y-axis label.",
+        "title": "Optional title.",
+        "formats": "Output format list (e.g. ['svg', 'pdf', 'png']).",
+    },
+    "raincloud": {
+        "columns": "Mapping for group and value columns.",
+        "xlabel": "Custom x-axis label.",
+        "ylabel": "Custom y-axis label.",
+        "formats": "Output format list (e.g. ['svg', 'pdf', 'png']).",
+    },
+    "ridgeline": {
+        "columns": "Mapping for group and value columns.",
+        "xlabel": "Custom x-axis label.",
+        "ylabel": "Custom y-axis label.",
+        "formats": "Output format list (e.g. ['svg', 'pdf', 'png']).",
+    },
+    "decision-curve-analysis": {
+        "formula": "Model formula for dcurves::dca (default: 'outcome ~ risk_score').",
+        "formats": "Output format list (e.g. ['svg', 'pdf', 'png']).",
+    },
+    "calibration-curve-r": {
+        "columns": "Mapping for prob and outcome columns.",
+        "bins": "Number of calibration probability bins (default: 10).",
+        "formats": "Output format list (e.g. ['svg', 'pdf', 'png']).",
+    },
+    "causal-dag": {
+        "edges": "Non-empty list of {from, to} causal edge objects (required).",
+        "seed": "Deterministic layout seed (default: 42).",
+        "formats": "Output format list (e.g. ['svg', 'pdf', 'png']).",
+    },
+    "contour-field": {
+        "columns": "Mapping for x, y, and z scalar field columns.",
+        "xlabel": "Custom x-axis label.",
+        "ylabel": "Custom y-axis label.",
+        "formats": "Output format list (e.g. ['svg', 'pdf', 'png']).",
+    },
+    "volcano-r": {
+        "columns": "Mapping for gene, log2fc, and padj columns.",
+        "fc_threshold": "Absolute log2 fold-change cutoff (default: 1.0).",
+        "padj_threshold": "Adjusted p-value significance cutoff (default: 0.05).",
+        "p_zero_cap": "Finite floor for exact padj == 0 (default: 1e-300).",
+        "label_top_n": "Number of top genes to label via ggrepel (default: 10).",
+    },
+    "single-cell-umap": {
+        "columns": "Mapping for x (UMAP_1), y (UMAP_2), and cluster columns.",
+        "raster_dpi": "DPI for ggrastr::geom_point_rast point layer (default: 300).",
+    },
+    "scaling-law": {
+        "columns": "Mapping for x, y, and optional group columns.",
+        "xlabel": "Custom x-axis label.",
+        "ylabel": "Custom y-axis label.",
+    },
+    "kaplan-meier-r": {
+        "time": "Duration/time column name (default: 'time').",
+        "status": "Event indicator column name (default: 'status').",
+        "group": "Optional arm/strata column name.",
+        "show_ci": "Draw confidence ribbons (default: True).",
+        "show_censor": "Draw censor marks (default: True).",
+        "show_risktable": "Attach aligned at-risk table (default: True).",
+        "show_pvalue": "Annotate explicit log-rank p-value (stars forbidden by SII-06).",
+    },
+    "competing-risks": {
+        "time": "Duration/time column name (default: 'time').",
+        "status": "Competing-event factor column name (default: 'status').",
+        "group": "Optional arm/strata column name.",
+        "show_ci": "Draw confidence ribbons (default: True).",
+        "show_risktable": "Attach aligned at-risk table (default: True).",
+    },
+    "subgroup-forest": {
+        "columns": "Mapping for est, lower, and upper columns.",
+        "table_columns": "Displayed text table column names.",
+        "ci_column": "1-based index of the graphical CI column (default: 2).",
+        "ref_line": "Vertical null reference line (default: 1.0).",
+        "x_trans": "Axis transform ('none' or 'log').",
+    },
+    "network-graph": {
+        "layout": "ggraph layout algorithm (default: 'stress').",
+        "seed": "Deterministic layout seed (default: 42).",
+        "directed": "Render directed edges with arrows (default: False).",
+    },
+    "shap-beeswarm": {
+        "baseline": "Expected value / baseline scalar (default: 0.0).",
+        "max_display": "Maximum features to display (default: 15).",
+    },
+    "shap-waterfall": {
+        "baseline": "Expected value / baseline scalar (default: 0.0).",
+        "row_id": "1-based sample row index to explain (default: 1).",
+        "max_display": "Maximum features to display (default: 15).",
+    },
+    "phylogeny-multi-ring": {
+        "layout": "Tree layout ('rectangular', 'circular', 'fan', 'slanted').",
+        "rings": "Optional list of {column, geom: tile|bar, pwidth, offset} omics rings.",
+        "tip_id_column": "Column matching tree tip labels (default: 'id').",
+        "show_tiplab": "Display tip labels (default: True).",
+    },
+    "genomic-tracks-r": {
+        "region": "Genomic locus string 'chrN:start-end' (required).",
+        "assembly": "Reference genome assembly (default: 'hg38').",
+    },
+    "table1-demographics": {
+        "by": "Stratifying arm/cohort column for gtsummary::tbl_summary.",
+        "include": "Optional subset of variables to include.",
+        "sparkline_column": "Optional list-column for gtExtras::gt_plt_sparkline.",
+        "title": "Optional table header title.",
+        "subtitle": "Optional table subtitle.",
+    },
+    "pipeline-metro": {
+        "station_glyph": "nf-metro station marker style (default: 'dot').",
+        "label_font_size": "Station label size in px (default: 13.0).",
+        "formats": "Output format list (['svg'] or ['svg', 'pdf', 'png']).",
+    },
+    "hybrid-svg-multipanel": {
+        "formats": "Output format list (default: ['svg', 'pdf', 'png']).",
+        "export_modules": "Also emit standalone constitutive module SVGs/PDFs/PNGs (default: True).",
+        "strict_qc": "Fail build on any QC finding (default: False).",
+        "editorial_qc": "Enable opt-in editorial QC checks (default: False).",
+        "check_parity": "Enable cross-format SVG/PDF/PNG parity check (default: False).",
+    },
 }
 
 _COLUMN_ALIASES_BY_TEMPLATE: dict[str, dict[str, list[str]]] = {
@@ -559,6 +700,18 @@ def get_template_details(template_id: str) -> dict[str, Any]:
             '--claim "Primary figure claim" && '
             "scifig render .scifig/figures/fig1/render.yaml --contract .scifig/figures/fig1/contract.yaml --execute"
         )
+    elif renderer == "svg-compose":
+        cli_example = (
+            f"scifig template init {template_id} fig1 --out-dir .scifig/figures/fig1 "
+            '--claim "Hybrid multi-backend vector plate" && '
+            "scifig compose build .scifig/figures/fig1/compose.yaml --out-dir results/fig1 --editorial-qc --check-parity"
+        )
+    elif renderer == "nf-metro":
+        cli_example = (
+            f"scifig template init {template_id} fig1 --out-dir .scifig/figures/fig1 "
+            '--data pipeline.mmd --claim "Bioinformatics pipeline topology" && '
+            "scifig render .scifig/figures/fig1/render.yaml --contract .scifig/figures/fig1/contract.yaml --execute"
+        )
     elif renderer == "drawio-vector":
         cli_example = (
             f"scifig template init {template_id} fig1 --out-dir .scifig/figures/fig1 "
@@ -574,7 +727,19 @@ def get_template_details(template_id: str) -> dict[str, Any]:
         )
     else:
         req_in = details.get("required_input")
-        data_hint = "cohort.maf" if req_in == "maf" else ("matrix.tsv" if req_in == "matrix" or req_in == ["matrix"] else "data.tsv")
+        data_hint = (
+            "cohort.maf"
+            if req_in == "maf"
+            else (
+                "tree.nwk"
+                if req_in == "tree" or req_in == ["tree"]
+                else (
+                    "matrix.tsv"
+                    if req_in == "matrix" or req_in == ["matrix"]
+                    else "data.tsv"
+                )
+            )
+        )
         cli_example = (
             f"scifig template init {template_id} fig1 --out-dir .scifig/figures/fig1 "
             f'--data {data_hint} --claim "Primary figure claim" && '
@@ -683,6 +848,23 @@ def bind_stats_to_contract(
     return bound
 
 
+_SVG_FIRST_RENDERERS: frozenset[str] = frozenset(
+    {
+        "ggplot2-r",
+        "consort-r",
+        "ggalluvial-r",
+        "ggsurvfit-r",
+        "forestploter-r",
+        "ggraph-r",
+        "shapviz-r",
+        "ggtree-r",
+        "plotgardener-r",
+        "nf-metro",
+        "svg-compose",
+    }
+)
+
+
 def _placeholder_inputs(template: dict[str, Any], data: str | None) -> dict[str, Any]:
     renderer = template["renderer_id"]
     tid = template["id"]
@@ -705,6 +887,16 @@ def _placeholder_inputs(template: dict[str, Any], data: str | None) -> dict[str,
                 }
             ]
         }
+    if tid == "genomic-tracks-r" or renderer == "plotgardener-r":
+        return {
+            "tracks": [
+                {
+                    "type": "signal",
+                    "file": data or "REPLACE_WITH_SIGNAL.tsv",
+                    "label": "Signal",
+                }
+            ]
+        }
     if tid == "circos-sv":
         return {
             "sectors": data or "REPLACE_WITH_SECTORS.tsv",
@@ -716,7 +908,22 @@ def _placeholder_inputs(template: dict[str, Any], data: str | None) -> dict[str,
         return {"maf": data or "REPLACE_WITH_COHORT.maf"}
     if renderer == "fignimble":
         return {"figure": data or "fig.py"}
-    return {"data": data or "REPLACE_WITH_DATA"}
+    if renderer == "svg-compose":
+        return {"compose_spec": data or "compose.yaml"}
+    if renderer == "nf-metro":
+        return {"mermaid": data or "REPLACE_WITH_PIPELINE.mmd"}
+    if renderer == "ggraph-r":
+        return {"edges": data or "REPLACE_WITH_EDGES.tsv"}
+    if renderer == "shapviz-r":
+        return {
+            "shap_matrix": data or "REPLACE_WITH_SHAP.tsv",
+            "feature_matrix": "REPLACE_WITH_FEATURES.tsv",
+        }
+    if renderer == "ggtree-r":
+        return {"tree": data or "REPLACE_WITH_TREE.nwk"}
+    if tid == "causal-dag":
+        return {}
+    return {"data": data or "REPLACE_WITH_DATA.tsv"}
 
 
 def _default_options(template: dict[str, Any]) -> dict[str, Any]:
@@ -729,6 +936,60 @@ def _default_options(template: dict[str, Any]) -> dict[str, Any]:
         return opts
     if renderer == "fignimble":
         return {"strict_preflight": False}
+    if renderer == "svg-compose":
+        return {"formats": ["svg", "pdf", "png"], "export_modules": True}
+    if renderer == "nf-metro":
+        return {"station_glyph": "dot", "formats": ["svg"]}
+    if renderer == "consort-r":
+        return {
+            "orders": {
+                "trialno": "Assessed for eligibility",
+                "exc1": "Excluded",
+                "arm": "Randomized",
+            },
+            "side_box": ["exc1"],
+            "allocation": "arm",
+            "font_pt": 7.0,
+        }
+    if renderer == "ggalluvial-r":
+        return {"axes": ["stage1", "stage2"], "weight": "n"}
+    if renderer == "ggsurvfit-r":
+        return {
+            "time": "time",
+            "status": "status",
+            "show_ci": True,
+            "show_censor": True,
+            "show_risktable": True,
+            "show_pvalue": False,
+        }
+    if renderer == "forestploter-r":
+        return {
+            "table_columns": ["Subgroup", "HR (95% CI)"],
+            "ci_column": 2,
+            "ref_line": 1.0,
+            "x_trans": "log",
+        }
+    if renderer == "ggraph-r":
+        return {"layout": "stress", "seed": 42}
+    if renderer == "shapviz-r":
+        return {"baseline": 0.0, "row_id": 1, "max_display": 15}
+    if renderer == "ggtree-r":
+        return {"layout": "rectangular", "show_tiplab": True}
+    if renderer == "plotgardener-r":
+        return {"region": "chr7:55000000-55200000", "assembly": "hg38"}
+    if renderer == "gt-table-r":
+        return {"by": "arm"}
+    if tid == "causal-dag":
+        return {
+            "edges": [
+                {"from": "Confounder", "to": "Exposure"},
+                {"from": "Confounder", "to": "Outcome"},
+                {"from": "Exposure", "to": "Outcome"},
+            ],
+            "seed": 42,
+        }
+    if tid == "decision-curve-analysis":
+        return {"formula": "outcome ~ risk_score"}
     if tid == "genomic-tracks":
         return {"region": "REPLACE_WITH_chr:start-end"}
     if tid == "upset":
@@ -808,6 +1069,44 @@ def _write_fignimble_scaffold(root: Path, figure_id: str) -> tuple[Path, list[Pa
     return fig_py, [panel_a, panel_b]
 
 
+def _write_svg_compose_scaffold(root: Path, figure_id: str) -> Path:
+    compose_yaml = root / "compose.yaml"
+    payload = {
+        "schema_version": 1,
+        "figure_id": figure_id,
+        "purpose": "manuscript",
+        "layout": {
+            "mode": "vertical_stack",
+            "width_mm": 180.0,
+            "gap_mm": 6.0,
+            "margin_mm": [3.0, 3.0, 3.0, 3.0],
+        },
+        "panels": [
+            {
+                "id": "A",
+                "label": "A",
+                "backend": "r-svglite",
+                "svg": "panels/panel_a.svg",
+            },
+            {
+                "id": "B",
+                "label": "B",
+                "backend": "nf-metro",
+                "svg": "panels/panel_b.svg",
+            },
+        ],
+        "export": {
+            "formats": ["svg", "pdf", "png"],
+            "dpi": 300,
+            "export_modules": True,
+            "editorial_qc": True,
+            "check_parity": True,
+        },
+    }
+    compose_yaml.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    return compose_yaml
+
+
 def init_template(
     template_id: str,
     figure_id: str,
@@ -838,7 +1137,12 @@ def init_template(
     root.mkdir(parents=True, exist_ok=True)
     defaults = template.get("default_output") or {}
     renderer = template["renderer_id"]
-    output_path = root / ("diagram.drawio" if renderer == "drawio-vector" else "output.pdf")
+    if renderer == "drawio-vector":
+        output_path = root / "diagram.drawio"
+    elif renderer in _SVG_FIRST_RENDERERS:
+        output_path = root / "output.svg"
+    else:
+        output_path = root / "output.pdf"
 
     formats_list: list[str] | None = None
     if formats is not None:
@@ -856,6 +1160,8 @@ def init_template(
             contract_outputs = ["pdf", "svg", "png"] if renderer == "matplotlib" else ["pdf"]
     elif renderer == "matplotlib":
         contract_outputs = ["pdf", "svg", "png"]
+    elif renderer in _SVG_FIRST_RENDERERS:
+        contract_outputs = ["svg", "pdf", "png"]
     elif renderer == "drawio-vector":
         contract_outputs = ["drawio", "svg"]
     else:
@@ -967,6 +1273,10 @@ def init_template(
         inputs = {"figure": str(fig_py)}
         extra_result["figure"] = str(fig_py)
         extra_result["panels"] = [str(p) for p in panel_paths]
+    elif renderer == "svg-compose" and data is None:
+        compose_yaml = _write_svg_compose_scaffold(root, figure_id)
+        inputs = {"compose_spec": str(compose_yaml)}
+        extra_result["compose_spec"] = str(compose_yaml)
 
     output_block: dict[str, Any] = {
         "path": str(output_path),

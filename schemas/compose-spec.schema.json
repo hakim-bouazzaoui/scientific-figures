@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scientific-figures.local/schemas/compose-spec.schema.json",
+  "title": "scifig Pure-Vector Multi-Backend SVG Composition Spec",
+  "type": "object",
+  "required": ["schema_version", "figure_id", "panels"],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "figure_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "purpose": {
+      "type": "string",
+      "enum": ["manuscript", "slides", "poster", "web"]
+    },
+    "domain_profile": {
+      "type": ["string", "null"]
+    },
+    "palette": {
+      "type": ["string", "object", "null"]
+    },
+    "journal": {
+      "type": ["string", "object", "null"]
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["vertical_stack", "absolute"]
+        },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "gap_mm": { "type": "number", "minimum": 0 },
+        "margin_mm": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 0 },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "background": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "panels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "backend"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": ["string", "null"] },
+          "backend": {
+            "type": "string",
+            "enum": ["r-svglite", "nf-metro", "matplotlib", "plotnine", "raw-svg"]
+          },
+          "svg": { "type": "string" },
+          "script": { "type": "string" },
+          "source": { "type": "string" },
+          "theme": { "type": "string" },
+          "anchors": { "type": "string" },
+          "x_mm": { "type": "number" },
+          "y_mm": { "type": "number" },
+          "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+          "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+          "module_name": { "type": "string" },
+          "export_module": { "type": "boolean" },
+          "overlays": {
+            "type": "array",
+            "items": { "type": "object", "additionalProperties": true }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "export": {
+      "type": "object",
+      "properties": {
+        "formats": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["svg", "pdf", "png"] }
+        },
+        "dpi": { "type": "integer", "minimum": 72 },
+        "export_modules": { "type": "boolean" },
+        "strict_qc": { "type": "boolean" },
+        "editorial_qc": { "type": "boolean" },
+        "check_parity": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

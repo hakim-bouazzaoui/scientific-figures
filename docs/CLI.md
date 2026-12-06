@@ -1,6 +1,6 @@
 # Core CLI
 
-The `scifig` command operates on provider-neutral files under `.scifig/`. It does not install optional renderers or infer scientific meaning from filenames.
+The `scifig` command operates on provider-neutral files under `.scifig/`. It never silently installs optional Python, R, or CLI renderers and never infers scientific meaning from filenames.
 
 ## 1. Create and validate a Figure Contract
 
@@ -16,15 +16,22 @@ scifig validate .scifig/figures/fig2/contract.yaml
 
 For manuscript figures, add `claim.results_question` before review/final rendering. Record real data sources, exclusions, transformations, statistical choices, and target dimensions in the contract rather than relying on plotting code comments.
 
-## 2. Route a renderer
+## 2. Route a renderer (`--backend auto|r|python`)
 
 ```bash
 scifig route roc
-scifig route oncoprint
-scifig route --contract .scifig/figures/fig2/contract.yaml --write-back
+scifig route raincloud
+scifig route consort-flow
+scifig route volcano --backend r
+scifig route volcano --backend python
+scifig route --contract .scifig/figures/fig2/contract.yaml --backend auto --write-back
 ```
 
-Routing is deterministic metadata resolution only. It never silently installs or executes an external dependency. Adapter-backed execution is available for Matplotlib templates, pyCirclize, pyGenomeTracks, ComplexHeatmap, maftools, ComplexUpset, forestplot, Draw.io-compatible vector sources, and the `viz-bio-cell-mol` handoff.
+Routing is deterministic metadata resolution across all **23 registered renderers** (`matplotlib`, `ggplot2-r`, `consort-r`, `ggalluvial-r`, `ggsurvfit-r`, `forestploter-r`, `ggraph-r`, `shapviz-r`, `ggtree-r`, `plotgardener-r`, `gt-table-r`, `svg-compose`, `fignimble`, `pycirclize`, `pygenometracks`, `complexheatmap`, `maftools`, `complexupset`, `forestplot-r`, `drawio-vector`, `nf-metro`, `manimble`, `blender-biomedical`). It never silently installs or executes external dependencies.
+
+- `--backend auto` (default): preserves all historical defaults while routing new domain-specific figure types directly to their best R or `svg-compose` renderer.
+- `--backend r` (or `preferred_backend: r` in `.scifig/project.yaml`): prefers R renderers on overlapping quantitative/clinical/genomic types (selecting specialized R adapters such as `ggsurvfit-r`, `forestploter-r`, or `complexheatmap` ahead of generic `ggplot2-r` when both match).
+- `--backend python`: prefers Python/Matplotlib/Fignimble/pyCirclize renderers for zero-R pipelines.
 
 ## 3. Snapshot, evolve, and bind a paper palette
 
@@ -35,15 +42,15 @@ scifig palette bind .scifig/paper-palette.yaml .scifig/figures/fig1/contract.yam
 scifig palette cross-check .scifig/paper-palette.yaml .scifig/figures/*/contract.yaml
 ```
 
-Here `freeze` means **record a reproducible snapshot**, not make the palette immutable forever. It normalizes hexadecimal colors, switches the current version to `status: frozen`, and writes a SHA-256 lock. Use `scifig palette thaw` to return it to editable draft status, change colors or semantic roles deliberately, then freeze again to create a new snapshot/hash. Existing figure contracts keep the hash of the snapshot they used. Cross-figure drift is advisory by default; add `--strict` only for a deliberate final reproduction gate.
+Here `freeze` means **record a reproducible snapshot**, not make the palette immutable forever. It normalizes hexadecimal colors, switches status to `frozen`, and writes a SHA-256 lock. Use `scifig palette thaw` to return it to editable draft status, change colors deliberately, then freeze again to produce a new snapshot hash. Cross-figure drift is advisory by default; add `--strict` only for a final reproduction gate.
 
-## 4. Audit and preview rendered outputs
+## 4. Audit and preview rendered outputs (`--editorial`, `--check-parity`)
 
 ```bash
 # Audit explicit files or point directly at a figure directory
-scifig audit .scifig/figures/fig2 --min-dpi 300 --strict
+scifig audit .scifig/figures/fig2 --min-dpi 300 --editorial --check-parity --strict
 
-scifig audit results/fig2.pdf results/fig2.png results/fig2.svg \
+scifig audit results/fig2.svg results/fig2.pdf results/fig2.png \
   --min-dpi 300 \
   --journal-profile .scifig/journals/target.json \
   --geometry .scifig/figures/fig2/geometry.json \
@@ -52,13 +59,23 @@ scifig audit results/fig2.pdf results/fig2.png results/fig2.svg \
   --stats .scifig/figures/fig2/stats.json \
   --qa-dir results/qc \
   --report .scifig/figures/fig2/audit.json \
+  --editorial \
+  --check-parity \
   --strict
 
 # Build raster PNG preview, offline HTML5 QC inspector, and optional ANSI terminal art
 scifig preview .scifig/figures/fig2 --ansi --no-open
 ```
 
-The auditor inspects rasters (including physical PNG `pHYs` DPI against `--min-dpi`), PDFs (extractable text, fonts, replacement glyphs, physical `width_mm`/`height_mm`, span `min_font_pt`/`max_font_pt`, and text collisions), `.svg` masters (valid XML, `viewBox`, text extraction, replacement glyphs, external `<image>` hrefs, and typography tics), optional `--journal-profile` compliance, declared panel alignment in physical points, palette contrast/perceptual separation, contract-level accessibility (`contract_accessibility`), and statistical integrity (`contract_statistics`, verifying `stats_sha256` drift, explicit error-bar types, multiple-testing corrections, and mandatory explicit p-values in survival/oncology). Passing a directory automatically discovers `output.*` / `figure.*`, `contract.yaml`, and `stats.json`. `scifig preview` writes a self-contained HTML5 viewer (`preview.html` with zoom, physical column-width simulation, collision overlays, and font/QC metadata) plus a high-DPI PNG and optional 24-bit ANSI terminal thumbnail (`--ansi`). By default only audit errors return exit code `2`; passing `--strict` turns any warning or error into a blocking exit code `2` gate. The 1.5 pt alignment tolerance is an internal QC target, not a journal rule.
+The modular `scifig.qc` auditor inspects:
+- **Rasters**: physical PNG `pHYs` DPI (`--min-dpi`), dimensions, blank/transparency screening.
+- **PDFs**: extractable text, embedded fonts, replacement glyphs, physical `width_mm`/`height_mm`, span `min_font_pt`/`max_font_pt`, word collisions, and always-on text hygiene.
+- **SVGs**: valid XML, `viewBox`, dimensions, `duplicate_svg_ids` (error), `svg_unsupported_css` (`light-dark()`, `var(--)`, `color-mix()`, `@media (prefers-color-scheme)`), `nested_svg_opaque_bg_rect`, `panel_letter_occluded`, `unscoped_svglite_css`, always-on text hygiene (`llm_typography_tic`, `placeholder_text`, `tool_watermark`), and physical/font metadata.
+- **`--editorial`** *(opt-in)*: enforces anti-LLM-tic layout rules (`panel_letter_with_title`, `decorative_divider_line`, `uniform_rounded_cards`).
+- **`--check-parity`** *(opt-in)*: compares sibling SVG, PDF, and PNG outputs for physical mm dimension parity (`<= 0.5 mm`), SVG->PDF text token recall (`>= 0.90`, flagging outlined text), and PDF-vs-PNG pixel MAE parity.
+- **Contracts & journal profiles**: `--journal-profile`, physical alignment (`<= 1.5 pt`), palette contrast/Delta-E, `contract_accessibility`, and `contract_statistics` (verifying `stats_sha256` drift, explicit error-bar types, multiple-testing corrections, and mandatory explicit p-values in survival/oncology).
+
+By default only audit errors return exit code `2`; `--strict` turns any warning or error into a blocking exit code `2` gate. See `docs/QC.md` for all finding codes.
 
 ### Export an SVG master to embedded-font PDF and exact-DPI PNG
 
@@ -69,7 +86,7 @@ scifig export-svg results/fig2.svg \
   --dpi 600
 ```
 
-`export-svg` embeds local TrueType Arial fonts directly into the vector PDF (avoiding MuPDF's unembedded Helvetica substitution) and writes an exact `pHYs` DPI chunk into the rendered PNG so automated journal preflights read the target resolution accurately. On macOS Apple Silicon when `cairosvg` is used in your pipeline, export `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` so Homebrew Cairo/Pango libraries resolve cleanly.
+`export-svg` embeds local TrueType Arial/Liberation Sans fonts directly into the vector PDF and writes an exact `pHYs` DPI chunk into the rendered PNG. On macOS Apple Silicon when `cairosvg` is used, export `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`.
 
 ## 5. Create and verify a reproducibility manifest
 
@@ -88,7 +105,7 @@ scifig manifest .scifig/figures/fig2/contract.yaml \
 scifig repro-check .scifig/figures/fig2/manifest.json
 ```
 
-The manifest records contract/palette/stats hashes, input/code/output hashes, renderer identity/version, command, Python/platform information, and key package versions (including optional `scipy`, `statsmodels`, and `lifelines` when installed). `repro-check` fails when a recorded file or bound contract/palette/stats artifact has drifted.
+The manifest records contract/palette/stats hashes, input/code/output hashes, renderer identity/version, command, Python/platform/package versions (plus optional R runtime provenance via `scifig r env-snapshot` / `capture_environment(include_r=True)`). `repro-check` fails when any recorded file or bound artifact has drifted.
 
 ## 6. Package a frozen figure
 
@@ -125,7 +142,7 @@ scifig render .scifig/figures/fig3a/render.yaml
 scifig render .scifig/figures/fig3a/render.yaml --contract .scifig/figures/fig3a/contract.yaml --formats pdf png --execute --preview --no-open
 ```
 
-External adapters never install their own dependencies. Plan files and generated scripts/configuration remain inspectable. For tabular Matplotlib templates, `.csv` comma delimiters are auto-detected, any custom column header can be mapped via `--col CANONICAL=COLUMN` or shorthand flags (`--group`, `--value`, `--replicate`, `--dose`, `--response`, `--duration`, `--event`, etc.), any option shown by `scifig template show <id> --human` can be set via repeatable `--opt KEY=VALUE` (for example, `--opt show_risk_table=true` or `--opt hspace=0.45`), and `--no-open` suppresses desktop browser opening during headless runs.
+External adapters never install their own dependencies. Plan files and generated R/Python/config scripts remain inspectable.
 
 ## 8. Build, audit, and optionally export ELN provenance for a figure set
 
@@ -146,8 +163,6 @@ scifig set eln-export .scifig/figure-set.json \
   --out .scifig/eln-figure-provenance.json
 ```
 
-Typography and palette consistency findings are advisory. Missing contracts remain integrity errors. `scifig set eln-export` is strictly optional (never required by `plan`, `validate`, `audit`, `manifest`, `repro-check`, `package`, or `set audit`) and writes a deterministic, privacy-safe SHA-256 JSON provenance export linking each figure's contract, palette snapshot, inputs, code, rendered outputs, and audit summary for external Electronic Lab Notebooks or reproducibility ledgers.
-
 ## 9. Derive slides, poster, web, or PowerPoint assets
 
 ```bash
@@ -165,7 +180,7 @@ scifig derive \
   --out-dir derivatives/fig2-ppt
 ```
 
-For Matplotlib templates, the derivative canvas, typography, and transparency are applied at render time. These are true re-renders from the same scientific specification, not enlarged manuscript rasters.
+These are true re-renders from the same scientific specification, not enlarged manuscript rasters.
 
 ## 10. Generate conservative caption and alt-text scaffolds
 
@@ -174,53 +189,31 @@ scifig text .scifig/figures/fig2/contract.yaml \
   --out .scifig/figures/fig2/text-artifacts.json
 ```
 
-These drafts intentionally do not invent sample sizes, tests, p-values, confidence intervals, or exclusions.
-
 ## 11. Optional PPTX-native composition
-
-Install the optional dependency when needed:
 
 ```bash
 python -m pip install -e '.[pptx]'
-```
-
-Then:
-
-```bash
 scifig pptx derivatives/fig1-ppt/figure.png derivatives/fig2-ppt/figure.png \
   --title "Figure 1" --title "Figure 2" \
   --out figures.pptx
 ```
 
-The PPTX file is a presentation artifact, not the scientific source of truth.
-
 ## 12. Optional Manimble handoff and BioCartoon asset registration
 
 ```bash
-# Manimble: optional external editor or packaged conversion
 scifig route animated-scientific-presentation
 scifig render presentations/manimble.yaml --out-dir .scifig/render-plans/manimble
-# For an existing .manimble package, the corresponding render spec can plan conversion:
-scifig render presentations/manimble-package.yaml
-# Conversion only by explicit opt-in, once manimbler is separately installed:
 scifig render presentations/manimble-package.yaml --execute
 
-# BioCartoon: discover icons using separately installed upstream CLI:
-biocartoon search mitochondria --icons --json
+biocartoon search mitochondria --icons --no-sql --json
 biocartoon get BA001505 --json > asset.json
-# Download an SVG *only if get confirms SVG support*; otherwise choose PNG.
-# After visual inspection and per-asset license review, automatic fetch + provenance:
 scifig assets biocartoon-acquire BA001505 --used-in fig2
-# Reuse the already-downloaded file in another figure without a new download:
-scifig assets biocartoon-acquire BA001505 --used-in fig3
-# Or use upstream fetch and the separate register command:
-biocartoon fetch BA001505 --out assets/selected.svg
 scifig assets biocartoon-register --metadata asset.json --file assets/selected.svg --used-in fig2
 scifig assets biocartoon-search mitochondria
 scifig assets audit --manifest .scifig/assets/biocartoon.json
 ```
 
-BioCartoon registration is offline and stores the original per-icon author, credit, license, source and local file SHA-256. Manimble deck handoff does not launch the macOS GUI, and `manimbler` package conversion does not export PPTX. See `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md` for correct YAML specs, limitations and licenses.
+See `docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md` for details.
 
 ## 13. Verify a journal profile explicitly
 
@@ -234,17 +227,13 @@ scifig journal verify .scifig/journals/target.json \
   --requirements-json verified-requirements.json
 ```
 
-A profile cannot be marked `verified` without recorded sources, access date, and explicit requirements. The tool never treats remembered journal conventions as verified policy.
-
 ## 14. Run renderer-independent biomedical statistics (`scifig stats`)
 
-Optional extras (`pip install -e '.[stats]'` for `scipy`/`statsmodels`; `pip install -e '.[survival]'` for `lifelines`) power the autonomous `scifig stats` CLI while keeping `list-methods` and `validate` dependency-free:
+Optional extras (`pip install -e '.[stats]'` for `scipy`/`statsmodels`; `pip install -e '.[survival]'` for `lifelines`) power `scifig stats` while keeping `list-methods` and `validate` dependency-free:
 
 ```bash
-# Discover all methods, required/optional flags, and external R LMM/GLMM import workflow
 scifig stats list-methods
 
-# Descriptive, 2-group/paired/omnibus/post-hoc, categorical, correlation, regression, dose-response
 scifig stats describe data.tsv --group arm --value score --out stats.json
 scifig stats compare data.tsv --method welch_t --group arm --value score --out stats.json
 scifig stats compare data.tsv --method anova --posthoc tukey --group arm --value score --out stats.json
@@ -252,20 +241,55 @@ scifig stats categorical data.tsv --method fisher --row arm --col response --out
 scifig stats correlate data.tsv --method spearman --x x --y y --out stats.json
 scifig stats regress data.tsv --model logistic --y outcome --x arm age --out stats.json
 scifig stats dose-response assay.tsv --dose conc --response viability --model 4pl --out stats.json
-
-# Survival (lifelines) and clinical agreement (Bland-Altman, Kappa, explicit Shrout & Fleiss ICC)
 scifig stats survival km.tsv --method km_logrank --duration months --event event --group arm --out stats.json
 scifig stats survival cox.tsv --method cox_ph --duration months --event event --covariates arm,age --out stats.json
 scifig stats agreement raters.tsv --method icc --icc-model "ICC(2,1)" --cols r1,r2,r3,r4 --out stats.json
 
-# Validate internal or external (R lme4/glmmTMB/DESeq2) stats.json
+# Validate internal or external (R lme4/glmmTMB/DESeq2/edgeR/limma) stats.json
 scifig stats validate stats.json
 scifig stats validate r_lmm.json --import-external --source-file cohort.tsv --out stats.json
-
-# Audit statistical integrity and bind stats.json SHA-256 into reproducibility manifest
-scifig audit results/fig.pdf --contract contract.yaml --stats stats.json --strict
-scifig manifest contract.yaml --renderer matplotlib --stats stats.json --output results/fig.pdf --write manifest.json
 ```
 
-See `references/biomedical-stats.md` and `docs/ORCHESTRATION.md` for details.
+## 15. Inspect and manage the R visualization ecosystem (`scifig r`)
 
+The `scifig r` subcommand group probes external `Rscript` environments, browses the 101-package / 9-domain CRAN & Bioconductor catalog (`assets/r_packages_registry.json`), materializes the packaged `scifig_theme.R`, captures SHA-256 environment snapshots, and emits **read-only** installation scripts (never auto-executed):
+
+```bash
+# Check Rscript, renv, Cairo/SVG capabilities, Arial/Liberation Sans font parity, and packages
+scifig r doctor --human
+scifig r doctor --tiers core clinical_oncology --strict
+
+# Browse the 101-package catalog by tier, domain, figure type, repo, or license
+scifig r catalog --domain oncology --human
+scifig r catalog --tier ml_dl_interpretability --license-contains MIT --human
+scifig r catalog --figure-type raincloud
+
+# Emit a read-only CRAN/Bioconductor (or renv::install) script — never executed automatically
+scifig r install-plan --tiers core clinical_oncology
+scifig r install-plan --domains genomics oncology --renv --out scripts/install_r_viz.R
+
+# Copy packaged scifig_theme.R into a standalone R project
+scifig r init-theme --out r/scifig_theme.R
+
+# Capture a SHA-256-hashed R environment snapshot for manifest provenance
+scifig r env-snapshot --packages ggplot2 svglite consort ggsurvfit --out .scifig/r-environment.json
+```
+
+## 16. Build pure-vector multi-backend SVG plates (`scifig compose`)
+
+The `scifig compose` subcommand group assembles transparent SVG panels from R `svglite`, Matplotlib, `plotnine`, raw SVGs, or optional external adapters into a Swiss-grid publication plate with DOM CSS/ID sanitization, anchor-snapped 2D orthographic icons, standalone module exports, and integrated `scifig.qc` checks:
+
+```bash
+# Inspect auto-detected backend, viewBox, and embedded anchors in a panel SVG
+scifig compose inspect-anchors panels/cohort.svg --backend r-svglite --anchors panels/cohort_anchors.json
+scifig compose inspect-anchors panels/panel_b.svg --backend auto
+
+# Build a composite plate + standalone constitutive modules from compose.yaml
+scifig compose build compose.yaml \
+  --out-dir results/fig1 \
+  --format svg --format pdf --format png \
+  --dpi 300 \
+  --qc --editorial-qc --check-parity --strict-qc
+```
+
+Use `--no-modules` to skip standalone panel module exports, `--stem <name>` to override `figure_id`, and `--strict-qc` to exit with code `2` whenever any QC, editorial, or parity finding is reported. See `schemas/compose-spec.schema.json`, `references/multipanel.md`, and `docs/QC.md` for details.

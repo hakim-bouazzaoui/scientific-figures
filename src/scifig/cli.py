@@ -57,6 +57,8 @@ from .qc import (
     findings_summary,
     write_audit_report,
 )
+from .compose.cli import dispatch_compose, register_compose_subparser
+from .r.cli import dispatch_r, register_r_subparser
 from .registry import route_renderer
 from .render_spec import RenderSpecValidationError, load_render_spec, save_render_spec
 from .stats_cli import register_stats_subparsers
@@ -317,7 +319,7 @@ def _cmd_route(args: argparse.Namespace) -> int:
     if not figure_type:
         raise ValueError("figure type is required, either positionally or in contract.renderer.figure_type")
     preferred = args.preferred or renderer.get("preferred")
-    result = route_renderer(figure_type, preferred=preferred)
+    result = route_renderer(figure_type, preferred=preferred, backend=getattr(args, "backend", None))
     if contract is not None and args.write_back:
         contract["renderer"]["selected"] = result["selected"]["id"]
         contract["renderer"]["selection_reason"] = result["selection_reason"]
@@ -416,6 +418,8 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         targets,
         qa_dir=args.qa_dir,
         min_dpi=args.min_dpi,
+        editorial=bool(getattr(args, "editorial", False)),
+        check_parity=bool(getattr(args, "check_parity", False)),
     )
     findings: list[dict[str, Any]] = []
     for item in report["reports"]:
@@ -495,6 +499,8 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         findings.extend(statistics_audit["findings"])
 
     report["strict"] = args.strict
+    report["editorial"] = bool(getattr(args, "editorial", False))
+    report["check_parity"] = bool(getattr(args, "check_parity", False))
     report["summary"] = findings_summary([{"findings": findings}])
     if args.report:
         write_audit_report(report, args.report)
@@ -537,6 +543,7 @@ def _cmd_manifest(args: argparse.Namespace) -> int:
         extra_packages=args.package,
         fignimble_report=args.fignimble_report,
         biocartoon_manifest=args.biocartoon_manifest,
+        include_r=bool(getattr(args, "include_r", False)),
     )
     target = Path(args.write) if args.write else Path(".scifig") / "figures" / payload["figure_id"] / "manifest.json"
     write_manifest(payload, target)
@@ -1011,6 +1018,34 @@ def _cmd_asset_audit(args: argparse.Namespace) -> int:
     return _exit_for_findings(findings)
 
 
+def _attach_parser_docs_and_handler(
+    parser: argparse.ArgumentParser,
+    *,
+    func: Any,
+    formatter_class: type[argparse.HelpFormatter],
+    description: str,
+    epilog: str,
+    subparser_docs: dict[str, tuple[str, str]],
+) -> None:
+    if not (parser.description or "").strip():
+        parser.description = description
+    if not (parser.epilog or "").strip():
+        parser.epilog = epilog
+    parser.formatter_class = formatter_class
+    parser.set_defaults(func=func)
+    for action in parser._actions:
+        if not isinstance(action, argparse._SubParsersAction):
+            continue
+        for name, subparser in action.choices.items():
+            sub_desc, sub_epilog = subparser_docs.get(name, (description, epilog))
+            if not (subparser.description or "").strip():
+                subparser.description = sub_desc
+            if not (subparser.epilog or "").strip():
+                subparser.epilog = sub_epilog
+            subparser.formatter_class = formatter_class
+            subparser.set_defaults(func=func)
+
+
 def build_parser() -> argparse.ArgumentParser:
     fmt = argparse.RawDescriptionHelpFormatter
     parser = argparse.ArgumentParser(
@@ -1072,6 +1107,8 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=(
             "Examples:\n"
             "  scifig route superplot\n"
+            "  scifig route raincloud\n"
+            "  scifig route volcano --backend r\n"
             "  scifig route --contract .scifig/figures/fig1/contract.yaml --write-back"
         ),
         formatter_class=fmt,
@@ -1079,6 +1116,12 @@ def build_parser() -> argparse.ArgumentParser:
     route.add_argument("figure_type", nargs="?", help="figure type name (optional when --contract is supplied)")
     route.add_argument("--contract", help="path to contract.yaml to inspect")
     route.add_argument("--preferred", help="optional preferred renderer ID override")
+    route.add_argument(
+        "--backend",
+        choices=["auto", "r", "python"],
+        default=None,
+        help="optional backend family preference (auto, r, or python; overrides .scifig/project.yaml preferred_backend)",
+    )
     route.add_argument("--write-back", action="store_true", help="write selected renderer back into --contract")
     route.set_defaults(func=_cmd_route)
 
@@ -1167,11 +1210,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="audit rendered outputs and optional geometry/palette/stats",
         description=(
             "Inspect rendered PDF, SVG, and raster outputs (or a figure directory directly) for DPI, font embedding, "
-            "text collisions, contrast, journal compliance, panel alignment, accessibility, and statistical integrity."
+            "text collisions, contrast, journal compliance, panel alignment, accessibility, editorial hygiene, "
+            "cross-format parity, and statistical integrity."
         ),
         epilog=(
             "Examples:\n"
             "  scifig audit figs/fig1 --strict\n"
+            "  scifig audit figs/fig1/output.svg figs/fig1/output.pdf figs/fig1/output.png --editorial --check-parity --strict\n"
             "  scifig audit figs/fig1/output.pdf figs/fig1/output.png --contract figs/fig1/contract.yaml --stats stats.json --min-dpi 300 --strict"
         ),
         formatter_class=fmt,
@@ -1186,6 +1231,8 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--qa-dir", help="directory for PDF collision overlay markers")
     audit.add_argument("--min-dpi", type=float, default=None, help="minimum required physical DPI for raster outputs")
     audit.add_argument("--journal-profile", help="optional verified journal profile JSON to validate rendered outputs against")
+    audit.add_argument("--editorial", action="store_true", help="enable opt-in editorial figure checks (panel-letter titles, decorative divider lines, uniform card mosaics)")
+    audit.add_argument("--check-parity", action="store_true", help="run cross-format SVG/PDF/PNG geometry, text-recall, and pixel parity checks")
     audit.add_argument("--strict", action="store_true", help="treat warnings and errors as blocking failures (exit code 2)")
     audit.add_argument("--alignment-tolerance-pt", type=float, default=1.5, help="maximum edge alignment drift in pt (default: 1.5)")
     audit.add_argument("--background", default="#FFFFFF", help="background hex color for contrast checks (default: #FFFFFF)")
@@ -1272,7 +1319,8 @@ def build_parser() -> argparse.ArgumentParser:
             "  scifig help\n"
             "  scifig help template init\n"
             "  scifig help stats compare\n"
-            "  scifig help preview"
+            "  scifig help r doctor\n"
+            "  scifig help compose build"
         ),
         formatter_class=fmt,
     )
@@ -1351,12 +1399,13 @@ def build_parser() -> argparse.ArgumentParser:
         description="Record SHA-256 hashes of the Figure Contract, inputs, stats.json, code, rendered outputs, and software versions.",
         epilog=(
             "Examples:\n"
-            "  scifig manifest figs/fig1/contract.yaml --renderer matplotlib --stats stats.json --input assay.tsv --output figs/fig1/output.pdf --write figs/fig1/manifest.json"
+            "  scifig manifest figs/fig1/contract.yaml --renderer matplotlib --stats stats.json --input assay.tsv --output figs/fig1/output.pdf --write figs/fig1/manifest.json\n"
+            "  scifig manifest figs/fig2/contract.yaml --renderer ggplot2-r --include-r --output figs/fig2/output.svg --write figs/fig2/manifest.json"
         ),
         formatter_class=fmt,
     )
     manifest.add_argument("contract", help="path to contract.yaml")
-    manifest.add_argument("--renderer", required=True, help="renderer identifier (e.g. matplotlib, fignimble)")
+    manifest.add_argument("--renderer", required=True, help="renderer identifier (e.g. matplotlib, fignimble, ggplot2-r)")
     manifest.add_argument("--renderer-version", help="explicit renderer version string")
     manifest.add_argument("--palette", help="path to paper-palette.yaml")
     manifest.add_argument("--input", action="append", default=[], help="input data file path (repeatable)")
@@ -1364,6 +1413,7 @@ def build_parser() -> argparse.ArgumentParser:
     manifest.add_argument("--output", action="append", default=[], help="rendered output file path (repeatable)")
     manifest.add_argument("--stats", action="append", default=[], help="validated stats.json file(s) to hash and record (repeatable)")
     manifest.add_argument("--package", action="append", default=[], help="extra package name to capture version for (repeatable)")
+    manifest.add_argument("--include-r", action="store_true", help="capture R runtime and package versions into manifest.environment.r_environment")
     manifest.add_argument("--command", help="command line that produced the figure")
     manifest.add_argument("--fignimble-report", help="Fignimble info JSON, render plan JSON, or plan directory")
     manifest.add_argument("--biocartoon-manifest", help="BioCartoon asset manifest path (default: .scifig/assets/biocartoon.json)")
@@ -1463,6 +1513,71 @@ def build_parser() -> argparse.ArgumentParser:
 
     register_orchestration_subparsers(sub)
     register_stats_subparsers(sub)
+
+    r_parser = register_r_subparser(sub)
+    _attach_parser_docs_and_handler(
+        r_parser,
+        func=dispatch_r,
+        formatter_class=fmt,
+        description=(
+            "Inspect the external R runtime, browse the curated CRAN/Bioconductor catalog across "
+            "9 scientific domains, materialize scifig_theme.R, and emit read-only install plans."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig r doctor --human\n"
+            "  scifig r catalog --domain oncology --human\n"
+            "  scifig r install-plan --tiers core clinical_oncology"
+        ),
+        subparser_docs={
+            "doctor": (
+                "Inspect Rscript, renv activation, Cairo/SVG capabilities, Arial/Liberation Sans fonts, and installed packages.",
+                "Examples:\n  scifig r doctor --human\n  scifig r doctor --tiers core clinical_oncology --strict",
+            ),
+            "catalog": (
+                "Browse curated CRAN and Bioconductor R scientific visualization libraries by tier, domain, figure type, or license.",
+                "Examples:\n  scifig r catalog --domain oncology --human\n  scifig r catalog --tier core",
+            ),
+            "install-plan": (
+                "Emit a read-only R installation script (CRAN/Bioconductor or renv::install) without ever executing installations automatically.",
+                "Examples:\n  scifig r install-plan --tiers core clinical_oncology\n  scifig r install-plan --domains genomics --renv --out install_r.R",
+            ),
+            "init-theme": (
+                "Copy packaged r/scifig_theme.R to a standalone project file for direct sourcing in R scripts.",
+                "Examples:\n  scifig r init-theme --out scripts/scifig_theme.R",
+            ),
+            "env-snapshot": (
+                "Capture a deterministic SHA-256-hashed R environment snapshot (version, libPaths, renv, packages) for manifests.",
+                "Examples:\n  scifig r env-snapshot --packages ggplot2 svglite --out .scifig/r-env.json",
+            ),
+        },
+    )
+
+    compose_parser = register_compose_subparser(sub)
+    _attach_parser_docs_and_handler(
+        compose_parser,
+        func=dispatch_compose,
+        formatter_class=fmt,
+        description=(
+            "Build pure-vector multi-backend SVG figure plates combining R svglite, nf-metro, Matplotlib, "
+            "and 2D orthographic vector icons at exact physical millimeter coordinates."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  scifig compose build compose.yaml --out-dir results/fig1 --editorial-qc --check-parity --strict-qc\n"
+            "  scifig compose inspect-anchors panels/metro.svg --backend nf-metro"
+        ),
+        subparser_docs={
+            "build": (
+                "Compose heterogeneous SVG panels declared in compose.yaml into a publication plate (SVG/PDF/PNG), standalone modules, and geometry.json.",
+                "Examples:\n  scifig compose build compose.yaml --out-dir results/fig1\n  scifig compose build compose.yaml --out-dir results/fig1 --strict-qc --editorial-qc --check-parity",
+            ),
+            "inspect-anchors": (
+                "Inspect an SVG panel's detected backend, viewBox, physical pt dimensions, and station/slot anchor coordinates.",
+                "Examples:\n  scifig compose inspect-anchors panels/pipeline.svg --backend nf-metro\n  scifig compose inspect-anchors panels/cohort.svg --anchors panels/cohort_anchors.json",
+            ),
+        },
+    )
     return parser
 
 
