@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -44,9 +46,33 @@ def write_adapter_plan(plan: dict[str, Any], path: str | Path) -> Path:
     return target
 
 
+@functools.lru_cache(maxsize=4)
+def _cached_r_runtime(rscript_path: str, r_libs_user: str, r_libs: str) -> Any:
+    del r_libs_user, r_libs
+    from ..r import runtime as r_runtime
+
+    return r_runtime.detect_r_runtime(rscript=rscript_path)
+
+
 def dependency_findings(plan: dict[str, Any]) -> list[dict[str, str]]:
     findings: list[dict[str, str]] = []
-    for dep in plan.get("dependencies", []):
+    deps = list(plan.get("dependencies", []))
+    needs_r_check = any(dep.get("kind") == "r-package" and dep.get("name") for dep in deps)
+
+    r_info: Any = None
+    if needs_r_check:
+        rscript_path = shutil.which("Rscript")
+        if rscript_path is not None:
+            try:
+                r_info = _cached_r_runtime(
+                    rscript_path,
+                    os.environ.get("R_LIBS_USER", ""),
+                    os.environ.get("R_LIBS", ""),
+                )
+            except Exception:  # noqa: BLE001
+                r_info = None
+
+    for dep in deps:
         kind = dep.get("kind")
         name = dep.get("name")
         if not name:
@@ -56,7 +82,26 @@ def dependency_findings(plan: dict[str, Any]) -> list[dict[str, str]]:
         elif kind == "python-module" and importlib.util.find_spec(name) is None:
             findings.append({"severity": "warning", "dependency": name, "message": f"Python module {name!r} is not available"})
         elif kind == "r-package":
-            findings.append({"severity": "info", "dependency": name, "message": f"R package {name!r} will be checked by the generated R script at execution"})
+            if r_info is not None and getattr(r_info, "available", False):
+                if not r_info.has_package(name):
+                    findings.append(
+                        {
+                            "severity": "warning",
+                            "dependency": name,
+                            "message": (
+                                f"R package {name!r} is not installed; run "
+                                f"`scifig r install-plan --packages {name}` for a read-only install script"
+                            ),
+                        }
+                    )
+            else:
+                findings.append(
+                    {
+                        "severity": "info",
+                        "dependency": name,
+                        "message": f"R package {name!r} will be checked by the generated R script at execution",
+                    }
+                )
     return findings
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import struct
+import warnings
 import xml.etree.ElementTree as ET
 import zlib
 from pathlib import Path
@@ -14,6 +15,16 @@ from matplotlib.figure import Figure
 SUPPORTED_FORMATS = {"pdf", "svg", "png", "tif", "tiff", "jpg", "jpeg", "eps"}
 VECTOR_FORMATS = {"pdf", "svg", "eps"}
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
+_LIGHT_DARK_RE = re.compile(r"light-dark\s*\(", re.IGNORECASE)
+_SVG_LEN_RE = re.compile(r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z%]*)\s*$")
+_UNIT_TO_PT: dict[str, float] = {
+    "pt": 1.0,
+    "px": 72.0 / 96.0,
+    "in": 72.0,
+    "cm": 72.0 / 2.54,
+    "mm": 72.0 / 25.4,
+    "pc": 12.0,
+}
 
 DEFAULT_ARIAL_TTFS: dict[int | str, list[str]] = {
     400: [
@@ -102,40 +113,142 @@ def _resolve_default_fonts(
     return resolved
 
 
+def _parse_svg_len(raw: str | None) -> tuple[float, str] | None:
+    if raw is None:
+        return None
+    m = _SVG_LEN_RE.match(raw)
+    if not m:
+        return None
+    return float(m.group(1)), m.group(2).lower()
+
+
+def _parse_viewbox(raw: str | None) -> tuple[float, float, float, float] | None:
+    if not raw:
+        return None
+    parts = [p for p in re.split(r"[\s,]+", raw.strip()) if p]
+    if len(parts) != 4:
+        return None
+    vals = tuple(float(p) for p in parts)
+    if vals[2] <= 0 or vals[3] <= 0:
+        return None
+    return vals  # type: ignore[return-value]
+
+
+def _parse_inline_style(style_str: str | None) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not style_str:
+        return out
+    for decl in style_str.split(";"):
+        if ":" not in decl:
+            continue
+        k, v = decl.split(":", 1)
+        k = k.strip().lower()
+        v = v.strip()
+        if k and v:
+            out[k] = v
+    return out
+
+
+def _length_in_parent_units(raw: str | None, scale_pt: float, default: float = 0.0) -> float:
+    parsed = _parse_svg_len(raw)
+    if parsed is None:
+        return default
+    num, unit = parsed
+    if unit in ("", "px"):
+        return num
+    if unit in _UNIT_TO_PT and scale_pt > 0:
+        return (num * _UNIT_TO_PT[unit]) / scale_pt
+    return num
+
+
 def svg_to_embedded_pdf(
     svg_path: str | Path,
     pdf_path: str | Path,
     *,
     units_per_mm: float = 10.0,
     font_files: dict[int | str, str] | None = None,
+    resolve_light_dark: bool = False,
 ) -> Path:
     """Convert an SVG master to a vector PDF with embedded TrueType text.
 
     Avoids MuPDF's silent SVG <text> -> unembedded Helvetica substitution while
-    preserving nested ``translate(dx, dy)`` groups, ``text-anchor``, and ``<tspan>`` runs.
+    preserving nested ``translate(dx, dy)``/``scale(...)`` groups, nested
+    ``<svg x y width height viewBox>`` viewports, ``text-anchor``, and ``<tspan>`` runs.
+    Rejects unsupported CSS Color 5 ``light-dark()`` syntax unless ``resolve_light_dark=True``.
     """
     import pymupdf
 
     src_svg = Path(svg_path)
     out_target = Path(pdf_path)
     svg_text = src_svg.read_text(encoding="utf-8")
-    root = ET.fromstring(svg_text)
 
-    if "viewBox" in root.attrib:
-        vb = [float(v) for v in root.attrib["viewBox"].split()]
-        vb_w, vb_h = vb[2], vb[3]
+    if _LIGHT_DARK_RE.search(svg_text):
+        if not resolve_light_dark:
+            raise ValueError(
+                "SVG contains CSS Color 5 light-dark() syntax which MuPDF cannot render reliably; "
+                "normalize via scifig.compose.resolve_css_light_dark() or pass resolve_light_dark=True."
+            )
+        warnings.warn(
+            "SVG contains CSS Color 5 light-dark(); resolving to light mode via "
+            "scifig.compose.resolve_css_light_dark() before PDF conversion.",
+            UserWarning,
+            stacklevel=2,
+        )
+        from .compose.svg_dom import resolve_css_light_dark
+
+        svg_text = resolve_css_light_dark(svg_text, mode="light")
+
+    try:
+        root = ET.fromstring(svg_text)
+    except ET.ParseError:
+        from .compose.svg_dom import parse_svg_root
+
+        root = parse_svg_root(svg_text)
+
+    default_scale_pt = 72.0 / 25.4 / units_per_mm
+    root_vb = _parse_viewbox(root.attrib.get("viewBox"))
+    w_parsed = _parse_svg_len(root.attrib.get("width"))
+    h_parsed = _parse_svg_len(root.attrib.get("height"))
+
+    if w_parsed and h_parsed and w_parsed[1] in _UNIT_TO_PT and h_parsed[1] in _UNIT_TO_PT:
+        page_w_pt = w_parsed[0] * _UNIT_TO_PT[w_parsed[1]]
+        page_h_pt = h_parsed[0] * _UNIT_TO_PT[h_parsed[1]]
+        if root_vb is not None:
+            vb_x, vb_y, vb_w, vb_h = root_vb
+            root_sx_pt = page_w_pt / vb_w
+            root_sy_pt = page_h_pt / vb_h
+            root_tx_pt = -vb_x * root_sx_pt
+            root_ty_pt = -vb_y * root_sy_pt
+        else:
+            root_sx_pt = default_scale_pt
+            root_sy_pt = default_scale_pt
+            root_tx_pt = 0.0
+            root_ty_pt = 0.0
+    elif root_vb is not None:
+        vb_x, vb_y, vb_w, vb_h = root_vb
+        page_w_pt = vb_w * default_scale_pt
+        page_h_pt = vb_h * default_scale_pt
+        root_sx_pt = default_scale_pt
+        root_sy_pt = default_scale_pt
+        root_tx_pt = -vb_x * root_sx_pt
+        root_ty_pt = -vb_y * root_sy_pt
     else:
         w_mm = float(root.attrib["width"].removesuffix("mm"))
         h_mm = float(root.attrib["height"].removesuffix("mm"))
-        vb_w, vb_h = w_mm * units_per_mm, h_mm * units_per_mm
+        page_w_pt = w_mm * 72.0 / 25.4
+        page_h_pt = h_mm * 72.0 / 25.4
+        root_sx_pt = default_scale_pt
+        root_sy_pt = default_scale_pt
+        root_tx_pt = 0.0
+        root_ty_pt = 0.0
 
-    scale_pt = 72.0 / 25.4 / units_per_mm
     shapes_svg = re.sub(r"<text\b[^>]*>.*?</text>", "", svg_text, flags=re.S)
+    shapes_svg = re.sub(r"<text\b[^>]*/>", "", shapes_svg)
     shapes_pdf = pymupdf.open(
         "pdf", pymupdf.open("svg", shapes_svg.encode("utf-8")).convert_to_pdf()
     )
     out = pymupdf.open()
-    page = out.new_page(width=vb_w * scale_pt, height=vb_h * scale_pt)
+    page = out.new_page(width=page_w_pt, height=page_h_pt)
     page.show_pdf_page(page.rect, shapes_pdf, 0)
 
     ttfs = _resolve_default_fonts(font_files)
@@ -151,13 +264,30 @@ def svg_to_embedded_pdf(
     def _tag(el: ET.Element) -> str:
         return el.tag.split("}", 1)[-1]
 
-    def _parse_translate(tr: str | None) -> tuple[float, float]:
+    def _apply_transform(
+        tr: str | None,
+        tx_pt: float,
+        ty_pt: float,
+        sx_pt: float,
+        sy_pt: float,
+    ) -> tuple[float, float, float, float]:
         if not tr:
-            return (0.0, 0.0)
-        m = re.search(r"translate\(\s*([^,\s)]+)(?:[\s,]+([^)]+))?\s*\)", tr)
-        if not m:
-            return (0.0, 0.0)
-        return (float(m.group(1)), float(m.group(2)) if m.group(2) is not None else 0.0)
+            return tx_pt, ty_pt, sx_pt, sy_pt
+        for kind, arg_str in re.findall(r"(translate|scale)\s*\(([^)]*)\)", tr):
+            nums = [float(v) for v in re.split(r"[\s,]+", arg_str.strip()) if v]
+            if not nums:
+                continue
+            if kind == "translate":
+                dx = nums[0]
+                dy = nums[1] if len(nums) > 1 else 0.0
+                tx_pt += dx * sx_pt
+                ty_pt += dy * sy_pt
+            elif kind == "scale":
+                kx = nums[0]
+                ky = nums[1] if len(nums) > 1 else kx
+                sx_pt *= kx
+                sy_pt *= ky
+        return tx_pt, ty_pt, sx_pt, sy_pt
 
     def _hex_to_rgb(col: str) -> tuple[float, float, float]:
         c = col.strip().lstrip("#")
@@ -165,27 +295,86 @@ def svg_to_embedded_pdf(
             c = "".join(ch * 2 for ch in c)
         if len(c) != 6:
             return (0.07, 0.09, 0.15)
-        return (int(c[0:2], 16) / 255.0, int(c[2:4], 16) / 255.0, int(c[4:6], 16) / 255.0)
+        try:
+            return (int(c[0:2], 16) / 255.0, int(c[2:4], 16) / 255.0, int(c[4:6], 16) / 255.0)
+        except ValueError:
+            return (0.07, 0.09, 0.15)
 
-    def _walk(el: ET.Element, ox: float, oy: float) -> None:
-        dx, dy = _parse_translate(el.attrib.get("transform"))
-        cx, cy = ox + dx, oy + dy
-        if _tag(el) == "text":
-            raw_sz = el.attrib.get("font-size", "10").removesuffix("px").removesuffix("pt")
-            size = float(raw_sz) * scale_pt
-            raw_wt = el.attrib.get("font-weight", "400")
+    def _walk(
+        el: ET.Element,
+        tx_pt: float,
+        ty_pt: float,
+        sx_pt: float,
+        sy_pt: float,
+        *,
+        is_root: bool = False,
+    ) -> None:
+        tx_pt, ty_pt, sx_pt, sy_pt = _apply_transform(
+            el.attrib.get("transform"), tx_pt, ty_pt, sx_pt, sy_pt
+        )
+        tag = _tag(el)
+
+        if tag == "svg" and not is_root:
+            nx = _length_in_parent_units(el.attrib.get("x"), sx_pt, default=0.0)
+            ny = _length_in_parent_units(el.attrib.get("y"), sy_pt, default=0.0)
+            tx_pt += nx * sx_pt
+            ty_pt += ny * sy_pt
+
+            child_vb = _parse_viewbox(el.attrib.get("viewBox"))
+            nw = _length_in_parent_units(el.attrib.get("width"), sx_pt, default=0.0)
+            nh = _length_in_parent_units(el.attrib.get("height"), sy_pt, default=0.0)
+            if child_vb is not None and nw > 0 and nh > 0:
+                cvx, cvy, cvw, cvh = child_vb
+                par = (el.attrib.get("preserveAspectRatio") or "xMidYMid meet").strip()
+                par_parts = par.split()
+                align = par_parts[0] if par_parts else "xMidYMid"
+                meet_or_slice = par_parts[1] if len(par_parts) > 1 else "meet"
+                if align == "none":
+                    lsx, lsy = nw / cvw, nh / cvh
+                    off_x, off_y = 0.0, 0.0
+                else:
+                    s = max(nw / cvw, nh / cvh) if meet_or_slice == "slice" else min(nw / cvw, nh / cvh)
+                    lsx = lsy = s
+                    if "xMin" in align:
+                        off_x = 0.0
+                    elif "xMax" in align:
+                        off_x = nw - cvw * s
+                    else:
+                        off_x = (nw - cvw * s) / 2.0
+                    if "YMin" in align:
+                        off_y = 0.0
+                    elif "YMax" in align:
+                        off_y = nh - cvh * s
+                    else:
+                        off_y = (nh - cvh * s) / 2.0
+                tx_pt = tx_pt + (off_x - cvx * lsx) * sx_pt
+                ty_pt = ty_pt + (off_y - cvy * lsy) * sy_pt
+                sx_pt *= lsx
+                sy_pt *= lsy
+
+        if tag == "text":
+            style_map = _parse_inline_style(el.attrib.get("style"))
+            raw_sz = (
+                el.attrib.get("font-size")
+                or style_map.get("font-size")
+                or "10"
+            ).strip().removesuffix("px").removesuffix("pt")
+            size = float(raw_sz) * abs(sy_pt)
+            raw_wt = (el.attrib.get("font-weight") or style_map.get("font-weight") or "400").strip()
             base_wt = 700 if (raw_wt == "bold" or (raw_wt.isdigit() and int(raw_wt) >= 600)) else 400
-            base_fill = el.attrib.get("fill", "#111827")
-            base_italic = el.attrib.get("font-style") == "italic"
+            base_fill = el.attrib.get("fill") or style_map.get("fill") or "#111827"
+            base_italic = (el.attrib.get("font-style") or style_map.get("font-style")) == "italic"
             runs: list[tuple[str, int | str, str]] = []
             tspans = [ch for ch in el if _tag(ch) == "tspan"]
             if tspans:
                 for ts in tspans:
+                    ts_style = _parse_inline_style(ts.attrib.get("style"))
                     txt = ts.text or ""
-                    ts_wt = ts.attrib.get("font-weight", str(base_wt))
+                    ts_wt = (ts.attrib.get("font-weight") or ts_style.get("font-weight") or str(base_wt)).strip()
                     wt = 700 if (ts_wt == "bold" or (ts_wt.isdigit() and int(ts_wt) >= 600)) else 400
-                    fk: int | str = "i" if ts.attrib.get("font-style") == "italic" else wt
-                    runs.append((txt, fk, ts.attrib.get("fill", base_fill)))
+                    ts_italic = (ts.attrib.get("font-style") or ts_style.get("font-style")) == "italic"
+                    fk: int | str = "i" if ts_italic else wt
+                    runs.append((txt, fk, ts.attrib.get("fill") or ts_style.get("fill") or base_fill))
             else:
                 fk = "i" if base_italic else base_wt
                 runs.append((el.text or "", fk, base_fill))
@@ -194,13 +383,15 @@ def svg_to_embedded_pdf(
                 return fonts.get(k) or fonts.get(400) or fallback_fonts.get(k, fallback_fonts[400])
 
             total_w = sum(_font_obj(fk).text_length(s, fontsize=size) for s, fk, _ in runs)
-            anchor = el.attrib.get("text-anchor", "start")
-            x = (cx + float(el.attrib.get("x", "0"))) * scale_pt - {
+            anchor = (el.attrib.get("text-anchor") or style_map.get("text-anchor") or "start").strip()
+            x_user = _length_in_parent_units(el.attrib.get("x"), sx_pt, default=0.0)
+            y_user = _length_in_parent_units(el.attrib.get("y"), sy_pt, default=0.0)
+            x = tx_pt + x_user * sx_pt - {
                 "start": 0.0,
                 "middle": total_w / 2.0,
                 "end": total_w,
             }.get(anchor, 0.0)
-            y = (cy + float(el.attrib.get("y", "0"))) * scale_pt
+            y = ty_pt + y_user * sy_pt
             for s, fk, fill in runs:
                 if not s:
                     continue
@@ -220,9 +411,9 @@ def svg_to_embedded_pdf(
                 x += _font_obj(fk).text_length(s, fontsize=size)
             return
         for ch in el:
-            _walk(ch, cx, cy)
+            _walk(ch, tx_pt, ty_pt, sx_pt, sy_pt, is_root=False)
 
-    _walk(root, 0.0, 0.0)
+    _walk(root, root_tx_pt, root_ty_pt, root_sx_pt, root_sy_pt, is_root=True)
     try:
         out.subset_fonts()
     except Exception:  # noqa: BLE001

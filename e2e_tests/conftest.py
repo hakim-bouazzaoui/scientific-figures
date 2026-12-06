@@ -43,16 +43,60 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "tier4: Tier 4 real-world biomedical, clinical & genomics workloads")
     config.addinivalue_line("markers", "requires_qc: test requires optional PyMuPDF & Pillow QC dependencies")
     config.addinivalue_line("markers", "requires_fignimble: test requires native fignimble installation")
+    config.addinivalue_line("markers", "requires_r: test requires Rscript and optionally listed R packages")
+    config.addinivalue_line("markers", "requires_nf_metro: test requires nf-metro CLI installation")
+    config.addinivalue_line("markers", "requires_svg_render: test requires cairosvg and resvg_py backends")
+
+
+def _r_installed_packages() -> frozenset[str]:
+    import shutil
+    import subprocess
+
+    cache = getattr(_r_installed_packages, "_cache", None)
+    if cache is not None:
+        return cache
+    if shutil.which("Rscript") is None:
+        result: frozenset[str] = frozenset()
+    else:
+        proc = subprocess.run(
+            ["Rscript", "--no-site-file", "--no-init-file", "-e", "cat(rownames(installed.packages()), sep='\\n')"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=20,
+        )
+        result = (
+            frozenset(line.strip() for line in proc.stdout.splitlines() if line.strip())
+            if proc.returncode == 0
+            else frozenset()
+        )
+    setattr(_r_installed_packages, "_cache", result)
+    return result
 
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
     """Auto-skip ONLY tests explicitly tagged with optional external tool markers when absent."""
+    import shutil
+
     if item.get_closest_marker("requires_qc") is not None:
         if importlib.util.find_spec("pymupdf") is None or importlib.util.find_spec("PIL") is None:
             pytest.skip("Optional QC dependencies (pymupdf, Pillow) are not installed")
     if item.get_closest_marker("requires_fignimble") is not None:
         if importlib.util.find_spec("fignimble") is None:
             pytest.skip("Optional external tool 'fignimble' is not installed")
+    r_marker = item.get_closest_marker("requires_r")
+    if r_marker is not None:
+        if shutil.which("Rscript") is None:
+            pytest.skip("Optional external tool 'Rscript' is not installed")
+        missing = [str(pkg) for pkg in r_marker.args if str(pkg) not in _r_installed_packages()]
+        if missing:
+            pytest.skip(f"Required R package(s) not installed: {', '.join(missing)}")
+    if item.get_closest_marker("requires_nf_metro") is not None:
+        if shutil.which("nf-metro") is None:
+            pytest.skip("Optional external tool 'nf-metro' is not installed")
+    if item.get_closest_marker("requires_svg_render") is not None:
+        if importlib.util.find_spec("cairosvg") is None or importlib.util.find_spec("resvg_py") is None:
+            pytest.skip("Optional SVG rendering backends (cairosvg, resvg_py) are not installed")
 
 
 @pytest.fixture(autouse=True)

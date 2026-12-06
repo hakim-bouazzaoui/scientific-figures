@@ -15,6 +15,7 @@ import matplotlib as mpl
 from matplotlib.colors import to_rgb
 
 from .resource_loader import load_domain_profile
+from .tokens import DOMAIN_FORBIDDEN_RC_KEYS as _DOMAIN_FORBIDDEN_RC_KEYS
 
 PALETTE: dict[str, str] = {
     "blue_main": "#0F4D92",
@@ -43,49 +44,6 @@ DEFAULT_COLORS = (
     PALETTE["violet"],
     PALETTE["blue_secondary"],
     PALETTE["gray_dark"],
-)
-
-_DOMAIN_FORBIDDEN_RC_KEYS: frozenset[str] = frozenset(
-    {
-        # Canvas geometry & DPI
-        "figure.figsize",
-        "figure.dpi",
-        "savefig.dpi",
-        "savefig.bbox",
-        # Palette / color cycle / colormap
-        "axes.prop_cycle",
-        "image.cmap",
-        # Background / transparency / dark mode
-        "figure.facecolor",
-        "axes.facecolor",
-        "savefig.facecolor",
-        "savefig.edgecolor",
-        "savefig.transparent",
-        # Typography, font sizes & journal lineweights
-        "font.family",
-        "font.sans-serif",
-        "font.serif",
-        "font.monospace",
-        "font.size",
-        "font.weight",
-        "axes.titlesize",
-        "axes.labelsize",
-        "xtick.labelsize",
-        "ytick.labelsize",
-        "legend.fontsize",
-        "legend.title_fontsize",
-        "figure.titlesize",
-        "figure.labelsize",
-        "text.usetex",
-        "pdf.fonttype",
-        "ps.fonttype",
-        "svg.fonttype",
-        "axes.linewidth",
-        "lines.linewidth",
-        "patch.linewidth",
-        "xtick.major.width",
-        "ytick.major.width",
-    }
 )
 
 _ACTIVE_DOMAIN_RESTORE: dict[str, Any] = {}

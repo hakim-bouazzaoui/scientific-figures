@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Iterable, Mapping
 from copy import deepcopy
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import yaml
 
@@ -308,3 +310,83 @@ def audit_palette_contracts(
                         }
                     )
     return findings
+
+
+@dataclass(frozen=True)
+class PaperPalette:
+    """Typed paper-palette wrapper preserving 100% dict interoperability."""
+
+    palette_id: str
+    paper_id: str
+    status: str
+    semantic: dict[str, str]
+    chart_roles: dict[str, str] = field(default_factory=dict)
+    schema_version: int = 1
+    extra: dict[str, Any] = field(default_factory=dict)
+    _include_chart_roles: bool = field(default=False, repr=False, compare=False)
+
+    @property
+    def is_frozen(self) -> bool:
+        return self.status == "frozen"
+
+    @property
+    def sha256(self) -> str:
+        return canonical_palette_sha256(self.to_dict())
+
+    def color(self, role: str) -> str:
+        """Resolve a semantic role or chart_role alias to an uppercase #RRGGBB hex string."""
+
+        key = str(role).strip()
+        if key in self.semantic:
+            return self.semantic[key]
+        if key in self.chart_roles:
+            target = self.chart_roles[key]
+            if target in self.semantic:
+                return self.semantic[target]
+        raise KeyError(f"Unknown palette role: {role!r}")
+
+    def discrete_cycle(self) -> tuple[str, ...]:
+        """Return ordered unique #RRGGBB colors derived from semantic roles."""
+
+        return tuple(dict.fromkeys(self.semantic.values()))
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "schema_version": self.schema_version,
+            "palette_id": self.palette_id,
+            "paper_id": self.paper_id,
+            "status": self.status,
+            "semantic": dict(self.semantic),
+        }
+        if self._include_chart_roles or self.chart_roles:
+            payload["chart_roles"] = dict(self.chart_roles)
+        for k, v in self.extra.items():
+            if k not in payload:
+                payload[k] = deepcopy(v)
+        return payload
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> PaperPalette:
+        if not isinstance(payload, Mapping):
+            raise TypeError("paper palette root must be a mapping")
+        raw = dict(payload)
+        validate_paper_palette(raw)
+        norm = normalize_paper_palette(raw)
+        known = {"schema_version", "palette_id", "paper_id", "status", "semantic", "chart_roles"}
+        extra = {k: deepcopy(v) for k, v in norm.items() if k not in known}
+        has_chart_roles = "chart_roles" in norm
+        return cls(
+            schema_version=int(norm["schema_version"]),
+            palette_id=str(norm["palette_id"]),
+            paper_id=str(norm["paper_id"]),
+            status=str(norm["status"]),
+            semantic=dict(norm["semantic"]),
+            chart_roles=dict(norm.get("chart_roles") or {}),
+            extra=extra,
+            _include_chart_roles=has_chart_roles,
+        )
+
+    @classmethod
+    def load(cls, path: str | Path) -> PaperPalette:
+        return cls.from_dict(load_paper_palette(path))
+

@@ -40,15 +40,38 @@ stats = [
 survival = [
   "lifelines>=0.29",
 ]
+compose = [
+  "cairosvg>=2.7",
+  "resvg-py>=0.2",
+  "Pillow>=10",
+]
+metro = [
+  "nf-metro>=3.0",
+]
+plotnine = [
+  "plotnine>=0.13",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"scifig.resources" = ["*.json", "*.yaml", "medium/*.yaml", "domain/*.yaml"]
+"scifig.resources" = ["*.json", "*.yaml", "medium/*.yaml", "domain/*.yaml", "r/*.R"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+  "e2e: opaque-box end-to-end verification tests",
+  "tier1: Tier 1 1-to-1 feature coverage tests",
+  "tier2: Tier 2 boundary, corner, negative and statistical integrity tests",
+  "tier3: Tier 3 cross-feature pairwise combination tests",
+  "tier4: Tier 4 real-world biomedical, clinical, genomics and composite workloads",
+  "requires_qc: test requires optional PyMuPDF and Pillow QC dependencies",
+  "requires_fignimble: test requires native fignimble installation",
+  "requires_r: test requires Rscript and optionally listed R packages",
+  "requires_nf_metro: test requires nf-metro CLI installation",
+  "requires_svg_render: test requires cairosvg and/or resvg_py vector rendering backends",
+]
 
 [tool.ruff]
 line-length = 100

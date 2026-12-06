@@ -133,7 +133,8 @@
         "annotated-heatmap",
         "multiomics-heatmap",
         "oncoprint",
-        "upset-heatmap-context"
+        "upset-heatmap-context",
+        "heatmap"
       ],
       "default_outputs": [
         "pdf",
@@ -241,7 +242,8 @@
         "mechanism",
         "architecture",
         "graphical-abstract",
-        "concept-schematic"
+        "concept-schematic",
+        "cohort-flow"
       ],
       "default_outputs": [
         "drawio",
@@ -346,6 +348,388 @@
       "adapter_status": "available",
       "adapter_mode": "headless-composition",
       "notes": "Preferred for manuscript composites; retain specialized panel renderers. Optional, no silent installation."
+    },
+    {
+      "id": "ggplot2-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "lollipop-dumbbell",
+        "cohort-summary",
+        "raincloud",
+        "slab-interval",
+        "posterior-distribution",
+        "ridgeline",
+        "marginal-effects",
+        "decision-curve-analysis",
+        "causal-dag",
+        "contour-field",
+        "vector-field",
+        "streamlines",
+        "phase-portrait",
+        "hdr-2d-density",
+        "volcano-r",
+        "single-cell-umap",
+        "single-cell-dotplot",
+        "gsea-plot",
+        "gene-arrow-map",
+        "sequence-logo",
+        "scaling-law",
+        "calibration-curve",
+        "patchwork-composite",
+        "multipanel-r",
+        "faceted-ggplot",
+        "r-script",
+        "bar",
+        "line",
+        "scatter",
+        "distribution",
+        "paired-change",
+        "column-scatter",
+        "summary-errorbar",
+        "bar-points",
+        "grouped-scatter",
+        "superplot",
+        "estimation-plot",
+        "volcano",
+        "ma-plot",
+        "manhattan",
+        "qq-plot",
+        "pca-variance",
+        "enrichment-dotplot",
+        "roc",
+        "pr",
+        "calibration",
+        "confusion-matrix",
+        "dose-response",
+        "xy-kinetics",
+        "proportions-ci"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.ggplot2_r",
+      "adapter_status": "available",
+      "notes": "Universal ggplot2 + extensions R adapter using packaged scifig_theme.R and StyleTokens JSON bridge via Rscript subprocess (zero silent installs, zero rpy2)."
+    },
+    {
+      "id": "consort-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "consort-flow",
+        "stard-flow",
+        "cohort-flow"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.consort_r",
+      "adapter_status": "available",
+      "notes": "Native R consort clinical trial / STARD cohort flowchart enforcing svglite-open-first metric-exact grid measurement and miter joins."
+    },
+    {
+      "id": "ggalluvial-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "alluvial",
+        "cohort-stratification",
+        "sankey-cohort"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "GPL-3.0-only",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.ggalluvial_r",
+      "adapter_status": "available",
+      "notes": "Mass-conserving laminar alluvial/Sankey R adapter with runtime stopifnot() verification and pure-ggplot2 cubic bezier fallback."
+    },
+    {
+      "id": "ggsurvfit-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "kaplan-meier-r",
+        "competing-risks",
+        "survival-risktable",
+        "kaplan-meier"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.ggsurvfit_r",
+      "adapter_status": "available",
+      "notes": "Modern MIT ggsurvfit Kaplan-Meier, competing risks (tidycmprsk), and aligned risk tables enforcing explicit p-values (SII-06)."
+    },
+    {
+      "id": "forestploter-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "forest-table-r",
+        "subgroup-forest",
+        "forest-simple",
+        "forest-table",
+        "meta-analysis-table"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.forestploter_r",
+      "adapter_status": "available",
+      "notes": "Modern MIT forestploter multi-column table-integrated subgroup forest plots with physical get_wh() sizing."
+    },
+    {
+      "id": "ggraph-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "network-graph",
+        "pathway-network",
+        "architecture-dag",
+        "dendrogram",
+        "hive-plot",
+        "arc-diagram"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.ggraph_r",
+      "adapter_status": "available",
+      "notes": "Grammar-of-graphics network, pathway, dendrogram, hive, arc, and computational DAG layouts via ggraph + tidygraph with fixed random seed."
+    },
+    {
+      "id": "shapviz-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "shap-beeswarm",
+        "shap-waterfall",
+        "shap-force",
+        "shap-dependence",
+        "shap-importance"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "GPL-2.0-or-later",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.shapviz_r",
+      "adapter_status": "available",
+      "notes": "ML/DL SHAP interpretability visualizations (beeswarm, waterfall, force, dependence) with matrix alignment verification."
+    },
+    {
+      "id": "ggtree-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "phylogeny",
+        "cladogram",
+        "phylogeny-multi-ring",
+        "phylogeny-circular"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "Artistic-2.0",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.ggtree_r",
+      "adapter_status": "available",
+      "notes": "Bioconductor ggtree + ggtreeExtra phylogenetic trees and multi-ring omics annotations."
+    },
+    {
+      "id": "plotgardener-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "genomic-tracks-r",
+        "hic-contact-map",
+        "gwas-locus-zoom",
+        "ideogram-multi-track"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.plotgardener_r",
+      "adapter_status": "available",
+      "notes": "Bioconductor MIT coordinate-based genomic tracks, Hi-C contact triangles, GWAS locus zoom, and multi-track ideograms."
+    },
+    {
+      "id": "gt-table-r",
+      "kind": "r-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "publication-table",
+        "table1-demographics",
+        "regression-summary-table",
+        "table-with-sparklines"
+      ],
+      "default_outputs": [
+        "pdf",
+        "png",
+        "html"
+      ],
+      "style_control": "full-token-bridge",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.gt_table_r",
+      "adapter_status": "available",
+      "notes": "Publication tables (Table 1 clinical demographics, regression summaries, inline sparklines) via gt, gtsummary, and gtExtras."
+    },
+    {
+      "id": "nf-metro",
+      "kind": "external-cli",
+      "status": "adapter-available",
+      "figure_types": [
+        "pipeline-metro",
+        "bioinformatics-pipeline",
+        "nextflow-pipeline",
+        "computational-workflow"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "editorial-theme-yaml",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.nf_metro",
+      "adapter_status": "available",
+      "notes": "Mermaid multi-track metro bioinformatics pipeline diagrams with unboxed editorial YAML theme and CSS light-dark normalization."
+    },
+    {
+      "id": "svg-compose",
+      "kind": "python-library",
+      "status": "adapter-available",
+      "figure_types": [
+        "hybrid-svg-multipanel",
+        "r-metro-composite"
+      ],
+      "default_outputs": [
+        "svg",
+        "pdf",
+        "png"
+      ],
+      "style_control": "physical-mm-pure-vector-svg-composition",
+      "license": "MIT",
+      "qc_hooks": [
+        "render",
+        "text",
+        "alignment",
+        "accessibility",
+        "parity",
+        "repro-lock"
+      ],
+      "adapter": "scifig.adapters.svg_compose",
+      "adapter_status": "available",
+      "notes": "Pure-vector multi-backend SVG plate compositor combining R svglite, nf-metro, Matplotlib, and 2D orthographic icons at physical mm coordinates."
     }
   ]
 }

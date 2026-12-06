@@ -1,6 +1,6 @@
 # scientific-figures
 
-`scientific-figures` (`scifig`) is a Python library and CLI for statistical analysis, scientific plotting, multi-panel figure assembly, and automated layout quality control. It outputs vector masters (`PDF`, `SVG`), high-DPI rasters (`PNG`), and presentation decks (`PPTX`) from a single reproducible specification.
+`scientific-figures` (`scifig`) is a dual-engine **R + Python** scientific figure platform for reproducible statistical analysis, publication-grade plotting, exact-mm multi-panel composition, and automated visual and format-parity quality control. It produces editable vector masters (`SVG`, `PDF`), exact-DPI rasters (`PNG`, `TIFF`), and presentation derivatives (`PPTX`) from versioned Figure Contracts and shared design tokens.
 
 ![Twelve-panel multi-renderer biomedical and genomics figure built with scifig and Fignimble](docs/assets/example-multipanel.png)
 
@@ -8,44 +8,41 @@
 
 ## Why scifig
 
-Research scripts often mix statistical tests, Matplotlib tweaks, color hex codes, and journal resizing in one file. Reformatting a figure for a revision or a talk then means editing code by hand and hoping nothing broke. `scifig` separates those steps:
+Research plotting scripts often entangle statistical inference, ad-hoc visual tweaks, hardcoded hex colors, and manual journal resizing in one brittle file. Reformatting a figure for a revision, combining R and Python panels into one plate, or adapting a manuscript figure for a talk becomes error-prone manual editing. `scifig` separates each concern cleanly:
 
-- **Statistics run once and stay auditable.** `scifig stats` runs classical tests through SciPy, statsmodels, and lifelines (or validates external R outputs from `lme4` and `DESeq2`) and writes a schema-checked `stats.json` file. Changing figure width, colors, or fonts never recalculates or alters your numbers.
-- **Built-in plots compose with specialized tools.** `scifig.plots` covers everyday experimental biology, clinical oncology, and genomics panels in Matplotlib, while heatmaps, oncoprints, genome tracks, schematics, and 3D scenes route to ComplexHeatmap, maftools, pyGenomeTracks, pyCirclize, BioCartoon, Draw.io, [Fignimble](https://pachterlab.github.io/Fignimble/), or Blender.
-- **Scientific and visual checks catch defects early.** Error bars must state their measure (`SD`, `SEM`, `IQR`, `CI95`), survival and oncology panels print exact p-values, and `scifig audit` checks rendered PDFs, SVGs, and PNGs for unreadable font sizes, colliding labels, low contrast, and file hash drift.
-- **One specification targets paper, slides, poster, and web.** Paper palettes keep group colors consistent across Figures 1 to 6, and `scifig derive` re-renders 16:9 slide or poster versions with appropriate type sizes.
+- **Scientific integrity and reproducibility come first.** `scifig stats` computes tests once via SciPy, statsmodels, and lifelines (or validates external R results from `lme4`, `glmmTMB`, `DESeq2`, `edgeR`, `limma`) into a schema-checked `stats.json` governed by seven statistical integrity invariants (explicit error-bar definitions, biological vs technical replicate separation, no normality-gate auto-switching, mandatory explicit p-values in survival and oncology). Frozen paper palettes and SHA-256 manifests guarantee visual edits never alter numbers or silently drift.
+- **Best-of-breed R + Python dual-engine plotting.** Smart routing (`scifig route <type> [--backend auto|r|python]`) dispatches across **101 CRAN/Bioconductor-verified R visualization libraries spanning 9 scientific domains** where R's grammar of graphics, typography, uncertainty geoms, and domain libraries excel, while keeping **Python/Matplotlib** (`scifig.plots`, native [Fignimble](https://pachterlab.github.io/Fignimble/) `Axes`, microscopy/image overlays, and zero-R CLI templates) where Python shines.
+- **Single-source-of-truth styling and exact-mm multi-panel composition.** `scifig.tokens` (`StyleTokens`) resolves 7-layer precedence (`house < domain < medium < journal_preset < verified journal_profile < frozen paper_palette < figure overrides`) and bridges the exact same typography, strokes, and semantic colors into Matplotlib `rcParams` and R's `r/scifig_theme.R` (`theme_scifig()`, `svglite`, `ragg`, `cairo_pdf`). Assemble multi-panel plates at exact journal millimeter coordinates with [Fignimble](https://pachterlab.github.io/Fignimble/) or pure-vector `scifig compose`.
+- **Automated final-size, editorial, and cross-format QC.** `scifig audit` screens rasters (`pHYs` DPI), PDFs (embedded fonts, text collisions, physical mm dimensions), SVGs (XML/CSS portability, duplicate IDs, panel-letter occlusion), statistical contracts, opt-in anti-LLM-tic editorial rules (`--editorial`), and cross-format SVG/PDF/PNG dimension, text-recall, and pixel parity (`--check-parity`).
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    Data["Raw data and study design (TSV, CSV, MAF, matrices)"]
-    Stats["Statistical analysis: scifig stats (SciPy, statsmodels, lifelines) or R (lme4, DESeq2)"]
-    JSON["Validated stats.json (effect sizes, CIs, raw and adjusted p-values)"]
-    Contract["Figure Contract and style routing (journal width, paper palette, target medium)"]
+    Data["Raw data & study design (TSV, CSV, MAF, matrices)"]
+    Stats["Decoupled statistics: scifig stats (SciPy, statsmodels, lifelines) or R (lme4, DESeq2)"]
+    JSON["Schema-validated stats.json (effects, CIs, raw & adjusted p-values)"]
+    Tokens["Figure Contract + StyleTokens (journal mm, typography, frozen paper palette)"]
 
-    subgraph Backends["Rendering backends"]
+    subgraph Backends["Dual-Engine Scientific Backends"]
         direction LR
-        Mpl["scifig.plots (biology, oncology, genomics)"]
-        RBio["R and Bioconductor (ComplexHeatmap, maftools)"]
-        Gen["Genome tracks and Circos (pyGenomeTracks, pyCirclize)"]
-        Illus["Schematics and 3D (BioCartoon, Draw.io, Blender)"]
+        REco["R 9-Domain Ecosystem (101 CRAN/Bioconductor pkgs via Rscript + scifig_theme.R)"]
+        PyMpl["Python Core (scifig.plots Matplotlib, pyCirclize, pyGenomeTracks)"]
+        Illus["Editable Schematics & Assets (Draw.io, BioCartoon/Bioicons, 2D icons, Blender)"]
     end
 
-    Compose["Multi-panel composition (Fignimble or standalone)"]
-    Audit["scifig audit and SHA-256 manifest (fonts, collisions, contrast, stats)"]
-    Deliver["Outputs: Manuscript PDF and SVG, Slides and PPTX, Poster, Web"]
+    Compose["Multi-Panel Composition at Exact Journal mm (Fignimble or Pure-Vector scifig compose)"]
+    Audit["scifig audit (--editorial, --check-parity, --strict) + SHA-256 Manifest"]
+    Deliver["Deliverables: Editable SVG & PDF, 300/600 DPI PNG/TIFF, Slides/PPTX, Poster, Web"]
 
     Data --> Stats
     Stats --> JSON
-    JSON --> Contract
-    Contract --> Mpl
-    Contract --> RBio
-    Contract --> Gen
-    Contract --> Illus
-    Mpl --> Compose
-    RBio --> Compose
-    Gen --> Compose
+    JSON --> Tokens
+    Tokens --> REco
+    Tokens --> PyMpl
+    Tokens --> Illus
+    REco --> Compose
+    PyMpl --> Compose
     Illus --> Compose
     Compose --> Audit
     Audit --> Deliver
@@ -53,39 +50,82 @@ flowchart TD
     classDef step fill:#FFFFFF,stroke:#334155,stroke-width:1.2px,color:#0F172A
     classDef check fill:#EFF6FF,stroke:#1D4ED8,stroke-width:1.5px,color:#0F172A
     classDef out fill:#F0FDF4,stroke:#15803D,stroke-width:1.5px,color:#0F172A
-    class Data,Stats,Contract,Mpl,RBio,Gen,Illus,Compose step
+    class Data,Stats,Tokens,REco,PyMpl,Illus,Compose step
     class JSON,Audit check
     class Deliver out
 ```
 
-## Statistical methods and plot types
+## Smart R-vs-Matplotlib Routing Policy
 
-| Domain | Statistical analyses (`scifig stats`) | Plot primitives and adapters |
-|---|---|---|
-| Experimental biology | Mean, median, SD, SEM, IQR, CIs; Student, Welch, Mann-Whitney, paired *t*, Wilcoxon; ANOVA, Welch ANOVA, Kruskal-Wallis, Friedman; Tukey, Dunnett, tie-corrected Dunn; Holm, Bonferroni, BH; Pearson, Spearman; OLS; 4PL and 3PL Hill dose-response (IC50, EC50) | Column scatter and beeswarm, summary error bars, bar with points, box and violin with points, paired dot plot, grouped scatter, SuperPlot (biological vs technical replicates), estimation plot, XY kinetics, dose-response |
-| Clinical and oncology | Kaplan-Meier, log-rank, Cox PH; Fisher exact, chi-square, McNemar; Wilson and Clopper-Pearson proportions; logistic regression; Bland-Altman, Cohen's kappa, Shrout and Fleiss `ICC(1,1)` to `ICC(3,k)` | Kaplan-Meier with censoring, CI, and risk table; forest plot (OR, RR, HR, MD); Bland-Altman; RECIST waterfall, swimmer, and spider plots; proportions with CI |
-| Genetics and genomics | Precomputed `DESeq2`, `edgeR`, `limma`, GWAS, and pathway tables validated or imported via `stats.json` | Volcano and MA plots, Manhattan and QQ plots ($\lambda_{\mathrm{GC}}$ and dense cloud rasterization), PCA and scree, SBS96 mutational spectrum, enrichment dot plot, ComplexHeatmap, maftools, pyGenomeTracks, pyCirclize, ComplexUpset |
-| Schematics, slides, and 3D | Provenance and per-asset license tracking (`scifig assets`) | BioCartoon biomedical icons, editable Draw.io cohort/mechanism diagrams, [Fignimble](https://pachterlab.github.io/Fignimble/) multi-panel layouts, [Manimble](https://pachterlab.github.io/Manimble/) animated decks, Blender molecular/cellular handoff |
+Use `scifig route <figure_type> [--backend auto|r|python]` (or set `preferred_backend` in `.scifig/project.yaml`) so every figure uses the engine that serves the science best:
+
+- **Use R (`--backend r` or dedicated R routes)** where R's grammar of graphics, typographic precision, statistical/Bayesian uncertainty geoms, and specialist domain libraries shine: rainclouds and posterior slabs (`ggdist`, `bayesplot`, `dabestr`, `marginaleffects`), clinical trial CONSORT/STARD flowcharts (`consort-r`), mass-conserving cohort alluvials (`ggalluvial-r`), Kaplan-Meier and competing-risks survival with aligned risk tables (`ggsurvfit-r`), multi-column forest tables (`forestploter-r`), annotated multi-omic heatmaps and oncoprints (`ComplexHeatmap`, `maftools`), coordinate-exact Hi-C/genomic tracks (`plotgardener-r`), phylogenies (`ggtree-r`), networks and PDE vector fields (`ggraph-r`, `metR`, `ggdensity`, `ggtern`), SHAP/causal XAI (`shapviz-r`, `ggdag`), and publication Table 1 / sparkline tables (`gt-table-r`).
+- **Keep Python / Matplotlib (`--backend python` / `scifig.plots`)** for zero-R CLI templates (`scifig template init ... --execute`), native Fignimble `Axes`/`SubplotSpec` multi-panel layouts, microscopy and image overlays, `pyCirclize` circular canvases, and pure-Python reproducible pipelines.
+- **Compose cleanly across backends**: use [Fignimble](https://pachterlab.github.io/Fignimble/) for Python-native `Axes` + external PDF/SVG composites, or **Pure-Vector SVG Composition (`scifig compose`)** to unite transparent R `svglite`, Matplotlib, and vector SVG panels into one aligned plate with standalone module exports.
+
+## Curated R Ecosystem: 101 CRAN/Bioconductor Libraries Across 9 Domains
+
+Every library in `assets/r_packages_registry.json` (87 CRAN, 14 Bioconductor) is verified for repository, SPDX license, figure types, fallbacks, and pitfalls, and invoked strictly across an external `Rscript` subprocess boundary (zero `rpy2`, zero silent installs, zero vendoring):
+
+| # | Tier / Scientific Domain | Count | Representative Verified Libraries |
+|---|---|---:|---|
+| 1 | `core` — Core grammar, typography & export | 11 | `ggplot2`, `svglite`, `ragg`, `patchwork`, `ggtext`, `marquee`, `systemfonts`, `scales`, `dplyr`, `tidyr`, `jsonlite` |
+| 2 | `layout_and_scales` — Layout, facets, rasterization & perceptual scales | 17 | `ggrastr`, `scattermore`, `scico`, `colorspace`, `viridisLite`, `ggh4x`, `ggrepel`, `ggforce`, `geomtextpath`, `ggblend`, `cowplot`, `aplot`, `ggnewscale`, `gghighlight`, `ggside`, `ggpattern`, `ggfittext` |
+| 3 | `stats_uncertainty` — Statistics, distributions, uncertainty & Bayesian | 17 | `ggdist`, `ggridges`, `ggbeeswarm`, `dabestr`, `bayesplot`, `tidyplots`, `marginaleffects`, `see`, `performance`, `parameters`, `effectsize`, `broom`, `broom.mixed`, `GGally`, `ggcorrplot`, `ggExtra`, `corrr` |
+| 4 | `clinical_oncology` — Medicine, clinical trials, oncology & epidemiology | 10 | `consort`, `ggalluvial`, `ggsurvfit`, `survival`, `forestploter`, `forestplot`, `dcurves`, `pROC`, `plotROC`, `riskRegression` |
+| 5 | `genomics_omics` — Genomics, multi-omics, single-cell & functional biology | 19 | `ComplexHeatmap`, `plotgardener`, `circlize`, `maftools`, `ComplexUpset`, `dittoSeq`, `SCpubr`, `scater`, `EnhancedVolcano`, `ggmanh`, `gggenes`, `ggseqlogo`, `Gviz`, `karyoploteR`, `clusterProfiler`, `enrichplot`, `ggVennDiagram`, `eulerr`, `tidyHeatmap` |
+| 6 | `phylogenetics_bio` — Phylogenetics, evolution & sequence alignments | 3 | `ggtree`, `ggtreeExtra`, `ggmsa` |
+| 7 | `math_physics_networks` — Math, physics, networks & spatial/field viz | 13 | `ggraph`, `tidygraph`, `igraph`, `metR`, `latex2exp`, `isoband`, `ggdensity`, `ggpointdensity`, `ggtern`, `sf`, `ggspatial`, `rayshader`, `treemapify` |
+| 8 | `ml_dl_interpretability` — ML, deep learning, XAI & causal inference | 7 | `shapviz`, `ggdag`, `DALEX`, `probably`, `yardstick`, `DiagrammeR`, `DiagrammeRsvg` |
+| 9 | `publication_tables` — Publication tables & inline sparklines | 4 | `gt`, `gtsummary`, `gtExtras`, `modelsummary` |
 
 ## Installation
+
+Core `scifig` installs only `jsonschema`, `matplotlib`, `numpy`, and `PyYAML`:
 
 ```bash
 python -m pip install -e '.[dev,qc]'
 ```
 
-Analytical and presentation packages are modular extras so you only install what your project uses:
+Optional extras stay modular and are never installed silently:
 
 ```bash
 python -m pip install -e '.[stats]'      # scipy and statsmodels for biostatistics
-python -m pip install -e '.[survival]'   # lifelines and pandas for survival models
+python -m pip install -e '.[survival]'   # lifelines for Kaplan-Meier and Cox PH
+python -m pip install -e '.[compose]'    # cairosvg, resvg-py, Pillow for pure-vector SVG -> PDF/PNG
 python -m pip install -e '.[pptx]'       # python-pptx for slide deck assembly
+python -m pip install -e '.[circos]'     # pycirclize for circular genomics
+python -m pip install -e '.[plotnine]'   # plotnine grammar-of-graphics in Python
 ```
 
-## Quick start
+## Quick Start
 
-### Python API
+### R Ecosystem, Smart Routing, Vector Composition & Strict Audit
 
-Every function in `scifig.plots` draws onto a standard Matplotlib `Axes` (or `SubplotSpec` / `Figure` for multi-part panels such as Kaplan-Meier risk tables), so you can combine panels freely in Python scripts or Fignimble projects:
+```bash
+# 1. Inspect local R runtime, Cairo/SVG support, Arial/Liberation Sans fonts, and packages
+scifig r doctor --human
+
+# 2. Browse the 101-package R catalog by domain, tier, figure type, repo, or license
+scifig r catalog --domain oncology --human
+
+# 3. Emit a read-only CRAN/Bioconductor install script (never auto-executed)
+scifig r install-plan --tiers core clinical_oncology
+
+# 4. Route figures automatically or select R vs Python explicitly
+scifig route raincloud
+scifig route volcano --backend r
+
+# 5. Compose multi-backend SVG panels (R svglite, Matplotlib, vector SVGs) into one plate
+scifig compose build compose.yaml --out-dir results/fig1 --strict-qc --editorial-qc --check-parity
+
+# 6. Audit SVG, PDF, and PNG together for editorial hygiene and cross-format parity
+scifig audit fig.svg fig.pdf fig.png --editorial --check-parity --strict
+```
+
+### Python API (`scifig.plots` + `scifig.stats`)
+
+Every function in `scifig.plots` draws onto a caller-provided Matplotlib `Axes` (or `SubplotSpec` / `Figure` for multi-part panels such as Kaplan-Meier risk tables) without importing `matplotlib.pyplot`, so the same code works standalone or inside Fignimble:
 
 ```python
 import matplotlib.pyplot as plt
@@ -103,7 +143,7 @@ sp_stats = compare_independent(veh_means, trt_means, group_names=("Vehicle", "Dr
 make_superplot(ax_a, groups, values, replicates, summary="mean_sd", stats=sp_stats, ylabel="Readout")
 add_panel_label(ax_a, "a", dx_pt=-26, dy_pt=6, fontsize=11, ha="left")
 
-# Panel b: Kaplan-Meier curve + aligned risk table
+# Panel b: Kaplan-Meier curve + aligned risk table (mandatory explicit p-value)
 km_stats = kaplan_meier(durations, events, groups=arms)
 res = make_kaplan_meier(gs[0, 1], stats=km_stats, show_risk_table=True, xlabel="Months")
 add_panel_label(res["ax_km"], "b", dx_pt=-26, dy_pt=6, fontsize=11, ha="left")
@@ -111,9 +151,7 @@ add_panel_label(res["ax_km"], "b", dx_pt=-26, dy_pt=6, fontsize=11, ha="left")
 finalize_figure(fig, "results/fig1", formats=["pdf", "svg", "png"], dpi=300)
 ```
 
-### Command line: one dataset, one figure
-
-For a standalone plot from a TSV or CSV table, run the statistical test into `stats.json`, initialize and render any of the built-in templates directly from CLI flags (mapping custom column names via `--col` or `--value` / `--group` / `--dose` / `--response`, attaching `--stats`, rendering PDF/SVG/PNG in one step, and inspecting with `--preview`):
+### Zero-R Template CLI: One Dataset, One Figure
 
 ```bash
 scifig stats compare data/cohort.csv --method welch_t --group arm --value foci_count --out stats.json
@@ -126,47 +164,31 @@ scifig template init column-scatter fig1 \
   --claim "Treatment alters foci count relative to Control" \
   --execute --preview
 
-scifig audit .scifig/figures/fig1 --strict
+scifig audit .scifig/figures/fig1 --editorial --check-parity --strict
 scifig preview .scifig/figures/fig1 --ansi --no-open
 ```
 
-Explore every command, option, and copy-paste example anytime with `scifig help [command]`, `scifig template list --human`, and `scifig template show <template_id> --human`.
+Explore every command, template, and example anytime with `scifig help [command]`, `scifig template list --human`, `scifig template show <template_id> --human`, and `scifig r catalog --human`.
 
-### Command line: full manuscript workflow
-
-When preparing a multi-figure paper, four extra commands keep colors, quality checks, and provenance aligned across revisions:
-
-**1. Browse methods or import R models.** Inspect supported statistical flags with `list-methods`, or validate external R summaries (`lme4`, `glmmTMB`, `DESeq2`) into `stats.json`:
+### Full Manuscript Workflow (Contracts, Palettes, Provenance & Derivatives)
 
 ```bash
+# 1. Inspect available tests or import external R summaries (lme4, glmmTMB, DESeq2) into stats.json
 scifig stats list-methods
 scifig stats validate r_lmm_results.json --import-external --source-file data/cohort.tsv --out stats.json
-```
 
-**2. Record a Figure Contract and select a renderer.** Write down the figure's claim and target medium (`manuscript`, `slides`, `poster`, `web`), then resolve the matching backend:
-
-```bash
-scifig plan fig1 --purpose manuscript --claim "Treatment increases biomarker readout" --figure-type column-scatter
-scifig validate .scifig/figures/fig1/contract.yaml
-scifig route --contract .scifig/figures/fig1/contract.yaml --write-back
-```
-
-**3. Share a paper palette across figures.** Map recurring groups (`Control`, `Treatment`, `Resistant`) to consistent colors across the manuscript. `freeze` records a SHA-256 snapshot so accidental changes get flagged (`scifig palette thaw` re-opens it whenever you want to revise colors):
-
-```bash
+# 2. Plan a Figure Contract, route renderer, and snapshot shared paper colors
+scifig plan fig1 --purpose manuscript --claim "Treatment increases biomarker readout" --figure-type raincloud
+scifig route --contract .scifig/figures/fig1/contract.yaml --backend r --write-back
 scifig palette freeze .scifig/paper-palette.yaml
 scifig palette bind .scifig/paper-palette.yaml .scifig/figures/fig1/contract.yaml
-```
 
-**4. Audit outputs, lock checksums, and derive slides.** Inspect the rendered files for font, collision, contrast, or statistical issues, preview them in HTML5/terminal ANSI, write a reproducibility manifest, and render a 16:9 slide derivative:
-
-```bash
-scifig audit .scifig/figures/fig1 --palette .scifig/paper-palette.yaml --strict
-scifig preview .scifig/figures/fig1 --no-open
-
+# 3. Audit, capture reproducibility manifest (with optional R env snapshot), and derive slides
+scifig audit .scifig/figures/fig1 --palette .scifig/paper-palette.yaml --editorial --check-parity --strict
+scifig r env-snapshot --out .scifig/r-environment.json
 scifig manifest .scifig/figures/fig1/contract.yaml \
-  --renderer matplotlib --stats stats.json \
-  --output .scifig/figures/fig1/output.pdf --output .scifig/figures/fig1/output.png \
+  --renderer ggplot2-r --stats stats.json \
+  --output .scifig/figures/fig1/output.svg --output .scifig/figures/fig1/output.pdf --output .scifig/figures/fig1/output.png \
   --write .scifig/figures/fig1/manifest.json
 scifig repro-check .scifig/figures/fig1/manifest.json
 
@@ -174,13 +196,25 @@ scifig derive .scifig/figures/fig1/contract.yaml .scifig/figures/fig1/render.yam
   --purpose slides --powerpoint --out-dir derivatives/fig1-ppt
 ```
 
+## Statistical Methods & Plot Coverage
+
+| Domain | Statistical analyses (`scifig stats`) | Python & R Renderers |
+|---|---|---|
+| Experimental biology & statistics | Mean, median, SD, SEM, IQR, CIs; Student/Welch/Mann-Whitney/paired *t*/Wilcoxon; ANOVA, Welch ANOVA, Kruskal-Wallis, Friedman; Tukey, Dunnett, tie-corrected Dunn; Holm, Bonferroni, BH; Pearson/Spearman; OLS; 4PL/3PL Hill dose-response | Column scatter, beeswarm, summary error bars, bar+points, box/violin, paired change, SuperPlot, estimation plot, XY kinetics, dose-response (`scifig.plots`); rainclouds, Bayesian slabs, ridgelines, `dabestr`, `tidyplots`, `marginaleffects` (`ggplot2-r`) |
+| Clinical & oncology | Kaplan-Meier, log-rank, Cox PH; Fisher exact, chi-square, McNemar; Wilson/Clopper-Pearson CI; logistic regression; Bland-Altman, Cohen's kappa, Shrout & Fleiss `ICC(1,1)`–`ICC(3,k)` | Kaplan-Meier + risk tables (`scifig.plots`, `ggsurvfit-r`), CONSORT/STARD flowcharts (`consort-r`), cohort alluvials (`ggalluvial-r`), multi-column forest tables (`forestploter-r`, `forestplot-r`), decision curves (`dcurves`), RECIST waterfall/swimmer/spider, Table 1 (`gt-table-r`) |
+| Genomics, single-cell & phylogenetics | Precomputed `DESeq2`, `edgeR`, `limma`, GWAS, and pathway tables validated or imported via `stats.json` | Volcano/MA, Manhattan/QQ ($\lambda_{\mathrm{GC}}$), PCA/scree, SBS96 mutational spectrum, enrichment dotplot (`scifig.plots`); `ComplexHeatmap`, `maftools`, `plotgardener-r`, `ComplexUpset`, `pyCirclize`, `pyGenomeTracks`, `dittoSeq`/`ggrastr` UMAPs, `ggtree-r` phylogenies |
+| Math, physics, networks & ML/XAI | Calibration, residual diagnostics, model contrasts, external model tables | `ggraph-r` networks/DAGs, `metR` PDE contours & streamlines, `ggdensity` 2D HDRs, `ggtern` phase diagrams, `sf` spatial maps, `shapviz-r` SHAP explainability, `ggdag` causal DAGs, `probably`/`yardstick` calibration & ROC/PR |
+| Multi-panel plates, schematics & 3D | Per-asset license and SHA-256 provenance (`scifig assets`) | [Fignimble](https://pachterlab.github.io/Fignimble/), Pure-Vector SVG Composition (`scifig compose`), Draw.io editable vectors, BioCartoon/Bioicons + built-in 2D icons, [Manimble](https://pachterlab.github.io/Manimble/) animated decks, Blender 3D handoff |
+
 ## Documentation
 
-- [`references/biomedical-stats.md`](references/biomedical-stats.md): statistical methods, p-value and error-bar conventions, external R imports, and `biomedical` style profile
-- [`docs/TEMPLATES.md`](docs/TEMPLATES.md): catalog of all 47 templates, expected columns, and specialized adapters
-- [`docs/CLI.md`](docs/CLI.md): full CLI reference (`plan`, `route`, `stats`, `render`, `audit`, `manifest`, `derive`, `set`, `journal`)
+- [`docs/CLI.md`](docs/CLI.md): full CLI reference (`plan`, `route --backend`, `r`, `compose`, `stats`, `render`, `audit --editorial --check-parity`, `manifest`, `derive`, `set`, `journal`)
+- [`docs/QC.md`](docs/QC.md): modular `scifig.qc` architecture, SVG portability & composition checks, editorial anti-LLM-tic rules, cross-format parity, and statistical integrity gates
+- [`references/domain-renderers.md`](references/domain-renderers.md): cross-discipline renderer guide across all 9 R domains (101 packages), Pure-Vector SVG Composition, Fignimble, and Matplotlib
+- [`references/biomedical-stats.md`](references/biomedical-stats.md): statistical methods, Nature/NEJM p-value and error-bar rules, external R imports, and `biomedical` style profile
+- [`docs/TEMPLATES.md`](docs/TEMPLATES.md): template catalog, expected columns, and specialized adapters
 - [`docs/FIGNIMBLE_INTEGRATION.md`](docs/FIGNIMBLE_INTEGRATION.md): multi-panel manuscript composition and journal adaptation with Fignimble
-- [`references/editorial-illustration.md`](references/editorial-illustration.md) and [`docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`](docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md): conceptual schematics, BioCartoon icon curation, and Manimble presentations
-- [`docs/QC.md`](docs/QC.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): automated quality gates, provenance manifests, and system design
+- [`references/editorial-illustration.md`](references/editorial-illustration.md), [`references/visual-critique-rubric.md`](references/visual-critique-rubric.md), and [`docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md`](docs/EXTERNAL_RESOURCES_MANIMBLE_BIOCARTOON.md): conceptual schematics, anti-LLM-tic critique, BioCartoon curation, and Manimble presentations
+- [`docs/LICENSES_AND_ASSETS.md`](docs/LICENSES_AND_ASSETS.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): verified license boundaries (zero vendoring), provenance manifests, and system design
 
-Coding agents working in this repository read [`AGENTS.md`](AGENTS.md) and [`skills/scientific-figures/SKILL.md`](skills/scientific-figures/SKILL.md).
+Coding agents working in this repository read [`AGENTS.md`](AGENTS.md), [`skills/scientific-figures/SKILL.md`](skills/scientific-figures/SKILL.md), and the engineering playbooks under `skills/scifig-{tdd,codebase-analysis,safe-refactoring}/SKILL.md`.

@@ -15,53 +15,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-TYPOGRAPHY_RC_KEYS: frozenset[str] = frozenset(
-    {
-        "font.family",
-        "font.sans-serif",
-        "font.serif",
-        "font.monospace",
-        "font.size",
-        "font.weight",
-        "axes.titlesize",
-        "axes.labelsize",
-        "xtick.labelsize",
-        "ytick.labelsize",
-        "legend.fontsize",
-        "legend.title_fontsize",
-        "figure.titlesize",
-        "figure.labelsize",
-        "text.usetex",
-        "pdf.fonttype",
-        "ps.fonttype",
-        "svg.fonttype",
-        "axes.linewidth",
-        "lines.linewidth",
-        "patch.linewidth",
-        "xtick.major.width",
-        "ytick.major.width",
-    }
-)
-
-DOMAIN_FORBIDDEN_RC_KEYS: frozenset[str] = frozenset(
-    {
-        # Canvas geometry & DPI
-        "figure.figsize",
-        "figure.dpi",
-        "savefig.dpi",
-        "savefig.bbox",
-        # Palette / color cycle / colormap
-        "axes.prop_cycle",
-        "image.cmap",
-        # Background / transparency / dark mode
-        "figure.facecolor",
-        "axes.facecolor",
-        "savefig.facecolor",
-        "savefig.edgecolor",
-        "savefig.transparent",
-        *TYPOGRAPHY_RC_KEYS,
-    }
-)
+from .tokens import DOMAIN_FORBIDDEN_RC_KEYS, TYPOGRAPHY_RC_KEYS
 
 
 def _merge_style_rc(

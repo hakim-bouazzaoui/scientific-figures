@@ -1,0 +1,113 @@
+"""Pure-vector multi-backend SVG compositor for R svglite, nf-metro, Matplotlib, and 2D icons."""
+
+from __future__ import annotations
+
+from .adapters import (
+    MatplotlibPanelAdapter,
+    NfMetroPanelAdapter,
+    PanelAdapter,
+    PreparedPanel,
+    RawSvgPanelAdapter,
+    RSvgLitePanelAdapter,
+    detect_svg_backend,
+    get_panel_adapter,
+)
+from .anchors import (
+    AnchorRect,
+    TextEdgePoint,
+    map_rect_to_panel,
+    metro_station,
+    metro_station_placement,
+    resolve_slot_manifest,
+    slot_manifest,
+    station_snap,
+    text_edge,
+)
+from .canvas import CompositeCanvas, PlacedPanel
+from .cli import (
+    dispatch_compose,
+    inspect_panel_anchors,
+    register_compose_subparser,
+)
+from .export import export_composite_project, export_svg_bundle
+from .icons import (
+    BUILTIN_ICONS,
+    VectorIconSpec,
+    compute_icon_transform,
+    get_icon_spec,
+    list_builtin_icons,
+    load_registered_asset_icon,
+    render_icon,
+)
+from .spec import (
+    build_canvas_from_spec,
+    build_composite_from_spec,
+    load_compose_spec,
+    validate_compose_spec,
+)
+from .svg_dom import (
+    MM_TO_PT,
+    PT_TO_PX,
+    fix_svglite_polylines,
+    namespace_svg_ids,
+    normalize_svg_fragment,
+    parse_svg_length_pt,
+    parse_viewbox,
+    resolve_css_light_dark,
+    resolve_css_vars,
+    scope_css_selectors,
+    strip_nf_metro_label_halos,
+    strip_nf_metro_watermark,
+    strip_svg_root_background,
+)
+
+__all__ = [
+    "BUILTIN_ICONS",
+    "MM_TO_PT",
+    "PT_TO_PX",
+    "AnchorRect",
+    "CompositeCanvas",
+    "MatplotlibPanelAdapter",
+    "NfMetroPanelAdapter",
+    "PanelAdapter",
+    "PlacedPanel",
+    "PreparedPanel",
+    "RSvgLitePanelAdapter",
+    "RawSvgPanelAdapter",
+    "TextEdgePoint",
+    "VectorIconSpec",
+    "build_canvas_from_spec",
+    "build_composite_from_spec",
+    "compute_icon_transform",
+    "detect_svg_backend",
+    "dispatch_compose",
+    "export_composite_project",
+    "export_svg_bundle",
+    "fix_svglite_polylines",
+    "get_icon_spec",
+    "get_panel_adapter",
+    "inspect_panel_anchors",
+    "list_builtin_icons",
+    "load_compose_spec",
+    "load_registered_asset_icon",
+    "map_rect_to_panel",
+    "metro_station",
+    "metro_station_placement",
+    "namespace_svg_ids",
+    "normalize_svg_fragment",
+    "parse_svg_length_pt",
+    "parse_viewbox",
+    "register_compose_subparser",
+    "render_icon",
+    "resolve_css_light_dark",
+    "resolve_css_vars",
+    "resolve_slot_manifest",
+    "scope_css_selectors",
+    "slot_manifest",
+    "station_snap",
+    "strip_nf_metro_label_halos",
+    "strip_nf_metro_watermark",
+    "strip_svg_root_background",
+    "text_edge",
+    "validate_compose_spec",
+]

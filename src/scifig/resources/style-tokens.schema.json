@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scientific-figures.local/schemas/style-tokens.schema.json",
+  "title": "scifig Cross-Backend Style Tokens",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tokens_sha256",
+    "provenance",
+    "geometry",
+    "typography",
+    "strokes",
+    "axes",
+    "colors",
+    "export"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tokens_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["width_mm", "height_mm", "width_pt", "height_pt", "width_in", "height_in"],
+      "properties": {
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_pt": { "type": "number", "exclusiveMinimum": 0 },
+        "height_pt": { "type": "number", "exclusiveMinimum": 0 },
+        "width_in": { "type": "number", "exclusiveMinimum": 0 },
+        "height_in": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": true
+    },
+    "typography": {
+      "type": "object",
+      "required": ["resolved_family", "base_pt", "min_font_pt", "panel_label_pt"],
+      "additionalProperties": true
+    },
+    "strokes": {
+      "type": "object",
+      "required": ["axis_pt", "tick_pt", "hairline_pt", "line_pt"],
+      "additionalProperties": true
+    },
+    "axes": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "colors": {
+      "type": "object",
+      "required": ["neutrals", "semantic", "discrete_cycle"],
+      "additionalProperties": true
+    },
+    "export": {
+      "type": "object",
+      "required": ["transparent", "dpi"],
+      "additionalProperties": true
+    },
+    "diagnostics": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

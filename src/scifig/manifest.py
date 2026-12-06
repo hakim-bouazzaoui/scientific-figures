@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 from importlib import metadata
@@ -76,8 +77,54 @@ def package_versions(names: Iterable[str]) -> dict[str, str | None]:
     return versions
 
 
+def _probe_cli_version(executable: str, flag: str = "--version", *, timeout: int = 5) -> str | None:
+    exe = shutil.which(executable)
+    if not exe:
+        return None
+    try:
+        proc = subprocess.run(
+            [exe, flag],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    output = (proc.stdout or proc.stderr or "").strip()
+    if not output:
+        return None
+    return output.splitlines()[0].strip()
+
+
+def _capture_external_tools(
+    *,
+    packages: dict[str, str | None],
+    r_environment: dict[str, Any] | None = None,
+) -> dict[str, str | None]:
+    r_ver = (
+        str(r_environment["r_version"])
+        if isinstance(r_environment, dict) and r_environment.get("r_version")
+        else _probe_cli_version("Rscript")
+    )
+    nf_metro_ver = packages.get("nf-metro") or _probe_cli_version("nf-metro")
+    return {
+        "Rscript": r_ver,
+        "nf-metro": nf_metro_ver,
+        "rsvg-convert": _probe_cli_version("rsvg-convert"),
+        "inkscape": _probe_cli_version("inkscape"),
+        "cairosvg": packages.get("cairosvg"),
+        "resvg-py": packages.get("resvg-py"),
+    }
+
+
 def capture_environment(
     extra_packages: Iterable[str] = (),
+    *,
+    include_r: bool = False,
+    r_packages: Iterable[str] | None = None,
+    project_root: str | Path = ".",
+    include_external_tools: bool | None = None,
 ) -> dict[str, Any]:
     package_names = [
         "scientific-figures",
@@ -92,15 +139,33 @@ def capture_environment(
         "scipy",
         "statsmodels",
         "lifelines",
+        "cairosvg",
+        "resvg-py",
+        "nf-metro",
         *extra_packages,
     ]
     package_names = list(dict.fromkeys(package_names))
-    return {
+    pkgs = package_versions(package_names)
+    env: dict[str, Any] = {
         "python": sys.version.split()[0],
         "python_implementation": platform.python_implementation(),
         "platform": platform.platform(),
-        "packages": package_versions(package_names),
+        "packages": pkgs,
     }
+    r_env: dict[str, Any] | None = None
+    if include_r:
+        from .r.bridge import capture_r_environment
+
+        r_env = capture_r_environment(
+            packages=list(r_packages) if r_packages is not None else None,
+            project_root=project_root,
+        )
+        env["r_environment"] = r_env
+
+    want_tools = include_r if include_external_tools is None else bool(include_external_tools)
+    if want_tools:
+        env["external_tools"] = _capture_external_tools(packages=pkgs, r_environment=r_env)
+    return env
 
 
 def _dedupe_paths(paths: Iterable[str | Path], root: Path) -> list[Path]:
@@ -319,6 +384,9 @@ def build_figure_manifest(
     extra_packages: Iterable[str] = (),
     fignimble_report: str | Path | None = None,
     biocartoon_manifest: str | Path | None = None,
+    include_r: bool = False,
+    r_packages: Iterable[str] | None = None,
+    include_external_tools: bool | None = None,
 ) -> dict[str, Any]:
     root = Path(project_root)
     contract_file = _resolve(contract_path, root)
@@ -404,7 +472,13 @@ def build_figure_manifest(
             "code": _hash_records(_dedupe_paths(resolved_code, root), root),
             "outputs": _hash_records(_dedupe_paths(resolved_outputs, root), root),
         },
-        "environment": capture_environment(extra_packages),
+        "environment": capture_environment(
+            extra_packages,
+            include_r=include_r,
+            r_packages=r_packages,
+            project_root=root,
+            include_external_tools=include_external_tools,
+        ),
         "command": command,
     }
     if stats_records:
