@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install core, QC, PowerPoint, and dev dependencies
-        run: python -m pip install -e '.[dev,qc,pptx]'
+        run: python -m pip install -e '.[dev,qc,pptx,stats,survival]'
       - name: Verify canonical-to-package resource mirrors
         run: python scripts/sync_resources.py --check
       - name: Compile Python sources
