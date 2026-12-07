@@ -30,6 +30,8 @@ pptx = [
 ]
 dev = [
   "build>=1.2",
+  "setuptools>=69",
+  "wheel",
   "pytest>=8",
   "ruff>=0.6",
 ]
